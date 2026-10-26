@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
     Plus, RefreshCw, Pencil, Trash2, Image as ImageIcon,
-    X, XCircle, Upload, Wine, HelpCircle, Info, Globe, Undo2,
+    X, XCircle, Upload, Wine, ChefHat, HelpCircle, Info, Globe, Undo2,
 } from "lucide-react";
 
 import {
@@ -11,6 +11,8 @@ import {
     updateProduct,
 } from "@/apiService/productApi.js";
 
+import {getRecipe} from "@/apiService/recipe.js"
+        
 const slugify = (value) => value
     .toLowerCase()
     .trim()
@@ -204,7 +206,8 @@ const TABS = [
   { id: "basics", label: "Basics", icon: Info },
   { id: "images", label: "Images", icon: ImageIcon },
   { id: "details", label: "Details", icon: Wine },
-  { id: "extras", label: "Variants & FAQ", icon: HelpCircle },
+  { id: "making", label: "Making", icon: ChefHat },
+  { id: "extras", label: "Variants, Color & FAQ", icon: HelpCircle },
   { id: "seo", label: "SEO", icon: Globe },
 ];
 
@@ -300,6 +303,10 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
     const [submitError, setSubmitError] = useState("");
     const [errors, setErrors] = useState({});
     const [slugTouched, setSlugTouched] = useState(isEdit);
+    const [availableRecipes, setAvailableRecipes] = useState([]);
+    const [recipesLoading, setRecipesLoading] = useState(false);
+    const [recipesError, setRecipesError] = useState("");
+    const [recipeSearch, setRecipeSearch] = useState("");
 
     const [form, setForm] = useState(() => ({
         name: product?.name || "",
@@ -316,12 +323,33 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         spirits: product?.spirits || [],
         pairs: product?.pairs || [],
         nutrition: (product?.nutrition || []).map((n) => ({ name: n.name || "", value: n.value || "" })),
-        intgredient: (product?.intgredient || []).map((n) => ({ name: n.name || "", value: n.value || "" })),
+        intgredient: product?.intgredient || "",
+        recipe: (product?.recipe || []).map((r) => typeof r === "object" ? r?._id : r).filter(Boolean),
+        making: {
+            description: product?.making?.description || "",
+            steps: (product?.making?.steps || []).map((step) => ({
+                step: Number(step.step) || 1,
+                description: step.description || "",
+                image: step.image || "",
+                file: null,
+                preview: step.image || "",
+            })),
+        },
         variants: (product?.variants || []).map((v) => ({
             name: v.name || "",
             image: v.image || "",
             file: null,
             preview: v.image || "",
+            banners: v.banners || "",
+            bannerFile: null,
+            bannerPreview: v.banners || "",
+            label: v.label || "",
+            labelFile: null,
+            labelPreview: v.label || "",
+        })),
+        colors: (product?.colors || []).map((color) => ({
+            name: color.name || "",
+            value: color.hex || "",
         })),
         faq: (product?.faq || []).map((f) => ({ question: f.question || "", answer: f.answer || "" })),
         status: product?.status ?? true,
@@ -371,6 +399,45 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
             document.body.style.overflow = prev;
         };
     }, [saving]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchRecipes = async () => {
+            setRecipesLoading(true);
+            setRecipesError("");
+
+            try {
+                const response = await getRecipe();
+                const data = response?.data ?? response;
+                const recipeList =
+                    (Array.isArray(data?.recipes) && data.recipes) ||
+                    (Array.isArray(data?.data?.recipes) && data.data.recipes) ||
+                    (Array.isArray(data?.data) && data.data) ||
+                    (Array.isArray(data) && data) ||
+                    [];
+
+                if (!cancelled) setAvailableRecipes(recipeList);
+            } catch (error) {
+                console.error("Fetch recipes error:", error);
+                if (!cancelled) {
+                    setRecipesError(
+                        error?.response?.data?.message ||
+                        error?.message ||
+                        "Unable to load recipes."
+                    );
+                }
+            } finally {
+                if (!cancelled) setRecipesLoading(false);
+            }
+        };
+
+        fetchRecipes();
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         const urls = blobUrls.current;
@@ -434,8 +501,111 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         }));
     };
 
+    const setVariantBanner = (index, file) => {
+        if (!file) return;
+        const err = validateImage(file);
+        if (err) return setSubmitError(err);
+
+        setSubmitError("");
+        dropPreview(form.variants[index].bannerPreview);
+        const url = makePreview(file);
+        setForm((prev) => ({
+            ...prev,
+            variants: prev.variants.map((v, i) =>
+                i === index
+                    ? { ...v, bannerFile: file, bannerPreview: url }
+                    : v
+            ),
+        }));
+    };
+
+    const setVariantLabel = (index, file) => {
+        if (!file) return;
+        const err = validateImage(file);
+        if (err) return setSubmitError(err);
+
+        setSubmitError("");
+        dropPreview(form.variants[index].labelPreview);
+        const url = makePreview(file);
+
+        setForm((prev) => ({
+            ...prev,
+            variants: prev.variants.map((v, i) =>
+                i === index ? { ...v, labelFile: file, labelPreview: url } : v
+            ),
+        }));
+    };
+
+    const addMakingStep = () =>
+        setForm((prev) => ({
+            ...prev,
+            making: {
+                ...prev.making,
+                steps: [
+                    ...prev.making.steps.map((step, index) => ({
+                        ...step,
+                        step: index + 1,
+                    })),
+                    {
+                        step: prev.making.steps.length + 1,
+                        description: "",
+                        image: "",
+                        file: null,
+                        preview: "",
+                    },
+                ],
+            },
+        }));
+
+    const updateMakingStep = (index, field, value) =>
+        setForm((prev) => ({
+            ...prev,
+            making: {
+                ...prev.making,
+                steps: prev.making.steps.map((step, i) =>
+                    i === index ? { ...step, [field]: value } : step
+                ),
+            },
+        }));
+
+    const setMakingStepImage = (index, file) => {
+        if (!file) return;
+        const err = validateImage(file);
+        if (err) return setSubmitError(err);
+
+        dropPreview(form.making.steps[index].preview);
+        const url = makePreview(file);
+        setForm((prev) => ({
+            ...prev,
+            making: {
+                ...prev.making,
+                steps: prev.making.steps.map((step, i) =>
+                    i === index
+                        ? { ...step, file, preview: url }
+                        : step
+                ),
+            },
+        }));
+        setSubmitError("");
+    };
+
+    const removeMakingStep = (index) => {
+        dropPreview(form.making.steps[index].preview);
+        setForm((prev) => ({
+            ...prev,
+            making: {
+                ...prev.making,
+                steps: prev.making.steps
+                    .filter((_, i) => i !== index)
+                    .map((step, i) => ({ ...step, step: i + 1 })),
+            },
+        }));
+    };
+
     const removeVariant = (index) => {
         dropPreview(form.variants[index].preview);
+        dropPreview(form.variants[index].bannerPreview);
+        dropPreview(form.variants[index].labelPreview);
         removeRow("variants", index);
     };
 
@@ -494,10 +664,52 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         formData.append("spirits", JSON.stringify(form.spirits));
         formData.append("pairs", JSON.stringify(form.pairs));
         formData.append("nutrition", JSON.stringify(clean(form.nutrition)));
-        formData.append("intgredient", JSON.stringify(clean(form.intgredient)));
+        formData.append("intgredient", form.intgredient.trim());
+        formData.append("recipe", JSON.stringify(form.recipe));
+        let makingImageIndex = 0;
+        const makingStepsPayload = form.making.steps.map((step, index) => {
+            const imageUploadIndex = step.file instanceof File ? makingImageIndex++ : null;
+
+            return {
+                step: index + 1,
+                description: step.description.trim(),
+                image: step.file ? "" : step.image,
+                imageUploadIndex,
+            };
+        });
+
         formData.append(
-            "variants",
-            JSON.stringify(variantRows.map((v) => ({ name: v.name.trim(), image: v.file ? "" : v.image })))
+            "making",
+            JSON.stringify({
+                description: form.making.description.trim(),
+                steps: makingStepsPayload,
+            })
+        );
+        let variantImageIndex = 0;
+        let bannerImageIndex = 0;
+        let labelImageIndex = 0;
+
+        const variantsPayload = variantRows.map((v) => ({
+            name: v.name.trim(),
+            image: v.file instanceof File ? "" : v.image,
+            imageUploadIndex: v.file instanceof File ? variantImageIndex++ : null,
+            banners: v.bannerFile instanceof File ? "" : v.banners,
+            bannerUploadIndex: v.bannerFile instanceof File ? bannerImageIndex++ : null,
+            label: v.labelFile instanceof File ? "" : v.label,
+            labelUploadIndex: v.labelFile instanceof File ? labelImageIndex++ : null,
+        }));
+
+        formData.append("variants", JSON.stringify(variantsPayload));
+        formData.append(
+            "colors",
+            JSON.stringify(
+                form.colors
+                    .filter((color) => color.name.trim() && color.value.trim())
+                    .map((color) => ({
+                        name: color.name.trim(),
+                        hex: color.value.trim(),
+                    }))
+            )
         );
         formData.append(
             "faq",
@@ -510,6 +722,17 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         });
         variantRows.forEach((v) => {
             if (v.file instanceof File) formData.append("variant", v.file);
+        });
+        variantRows.forEach((v) => {
+            if (v.bannerFile instanceof File) formData.append("banners", v.bannerFile);
+        });
+        variantRows.forEach((v) => {
+            if (v.labelFile instanceof File) formData.append("label", v.labelFile);
+        });
+        form.making.steps.forEach((step) => {
+            if (step.file instanceof File) {
+                formData.append("steps", step.file);
+            }
         });
 
         try {
@@ -725,18 +948,243 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                     onRemove={(i) => removeRow("nutrition", i)}
                                 />
 
-                                <PairRows
-                                    title="Ingredients"
-                                    note="What goes into the product, with amounts."
-                                    addLabel="Add ingredient"
-                                    rows={form.intgredient}
-                                    namePlaceholder="Ingredient"
-                                    valuePlaceholder="Amount"
-                                    onAdd={() => addRow("intgredient", { name: "", value: "" })}
-                                    onChange={(i, field, value) => updateRow("intgredient", i, field, value)}
-                                    onRemove={(i) => removeRow("intgredient", i)}
-                                />
+                                <Field label="Ingredients" hint="Plain text">
+                                    <textarea
+                                        value={form.intgredient}
+                                        onChange={(e) => set("intgredient", e.target.value)}
+                                        rows={4}
+                                        placeholder="List the product ingredients and amounts"
+                                        className={`${inputClass} resize-y`}
+                                    />
+                                </Field>
+
+                                <section className="space-y-3">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-slate-900">Select recipes</h3>
+                                        <p className="text-xs text-slate-500">
+                                            Choose one or more recipes. Their MongoDB IDs will be saved to this product.
+                                        </p>
+                                    </div>
+
+                                    <input
+                                        type="search"
+                                        value={recipeSearch}
+                                        onChange={(e) => setRecipeSearch(e.target.value)}
+                                        placeholder="Search recipes by name or slug..."
+                                        className={inputClass}
+                                    />
+
+                                    <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-2">
+                                        {recipesLoading ? (
+                                            <div className="flex items-center justify-center gap-2 p-5 text-sm text-slate-500">
+                                                <RefreshCw size={16} className="animate-spin" />
+                                                Loading recipes...
+                                            </div>
+                                        ) : recipesError ? (
+                                            <div className="p-3 text-sm text-rose-600">
+                                                {recipesError}
+                                                <button
+                                                    type="button"
+                                                    onClick={async () => {
+                                                        setRecipesLoading(true);
+                                                        setRecipesError("");
+                                                        try {
+                                                            const response = await getRecipe();
+                                                            const data = response?.data ?? response;
+                                                            const list =
+                                                                (Array.isArray(data?.recipes) && data.recipes) ||
+                                                                (Array.isArray(data?.data?.recipes) && data.data.recipes) ||
+                                                                (Array.isArray(data?.data) && data.data) ||
+                                                                (Array.isArray(data) && data) ||
+                                                                [];
+                                                            setAvailableRecipes(list);
+                                                        } catch (error) {
+                                                            setRecipesError(error?.response?.data?.message || error?.message || "Unable to load recipes.");
+                                                        } finally {
+                                                            setRecipesLoading(false);
+                                                        }
+                                                    }}
+                                                    className="ml-2 font-semibold underline"
+                                                >
+                                                    Retry
+                                                </button>
+                                            </div>
+                                        ) : availableRecipes.filter((recipe) => {
+                                            const query = recipeSearch.trim().toLowerCase();
+                                            return !query ||
+                                                String(recipe?.name || "").toLowerCase().includes(query) ||
+                                                String(recipe?.slug || "").toLowerCase().includes(query);
+                                        }).length ? (
+                                            availableRecipes
+                                                .filter((recipe) => {
+                                                    const query = recipeSearch.trim().toLowerCase();
+                                                    return !query ||
+                                                        String(recipe?.name || "").toLowerCase().includes(query) ||
+                                                        String(recipe?.slug || "").toLowerCase().includes(query);
+                                                })
+                                                .map((recipe) => {
+                                                    const recipeId = String(recipe?._id || recipe?.id || "");
+                                                    if (!recipeId) return null;
+                                                    const selected = form.recipe.includes(recipeId);
+
+                                                    return (
+                                                        <label
+                                                            key={recipeId}
+                                                            className="flex cursor-pointer items-start gap-3 rounded-lg p-2.5 transition hover:bg-slate-50"
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={selected}
+                                                                onChange={(e) => {
+                                                                    const next = e.target.checked
+                                                                        ? [...new Set([...form.recipe, recipeId])]
+                                                                        : form.recipe.filter((id) => id !== recipeId);
+                                                                    set("recipe", next);
+                                                                }}
+                                                                className="mt-1 h-4 w-4 accent-teal-600"
+                                                            />
+                                                            {recipe.image ? (
+                                                                <img
+                                                                    src={recipe.image}
+                                                                    alt={recipe.name || "Recipe"}
+                                                                    className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                                                                />
+                                                            ) : (
+                                                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                                                                    <ChefHat size={18} />
+                                                                </div>
+                                                            )}
+                                                            <span className="min-w-0 flex-1">
+                                                                <span className="block text-sm font-semibold text-slate-800">
+                                                                    {recipe.name || "Untitled recipe"}
+                                                                </span>
+                                                                {recipe.slug && (
+                                                                    <span className="block truncate text-xs text-slate-500">{recipe.slug}</span>
+                                                                )}
+                                                                <span className="mt-1 block text-xs text-slate-500">
+                                                                    {Array.isArray(recipe.ingredient) ? `${recipe.ingredient.length} ingredients` : "Ingredients not listed"}
+                                                                    {" · "}
+                                                                    {Array.isArray(recipe.makingstep) ? `${recipe.makingstep.length} making steps` : "Steps not listed"}
+                                                                </span>
+                                                            </span>
+                                                        </label>
+                                                    );
+                                                })
+                                        ) : (
+                                            <p className="p-4 text-center text-sm text-slate-500">
+                                                {availableRecipes.length ? "No recipes match your search." : "No recipes available."}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div className="rounded-xl bg-teal-50 p-3">
+                                        <p className="text-xs font-semibold text-teal-800">
+                                            Selected recipes ({form.recipe.length})
+                                        </p>
+                                        {form.recipe.length ? (
+                                            <div className="mt-2 flex flex-wrap gap-2">
+                                                {form.recipe.map((id) => {
+                                                    const recipe = availableRecipes.find(
+                                                        (item) => String(item?._id || item?.id || "") === String(id)
+                                                    );
+                                                    return (
+                                                        <span key={id} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-teal-800 ring-1 ring-teal-100">
+                                                            {recipe?.name || id}
+                                                            <button
+                                                                type="button"
+                                                                aria-label={`Remove recipe ${recipe?.name || id}`}
+                                                                onClick={() => set("recipe", form.recipe.filter((recipeId) => recipeId !== id))}
+                                                                className="rounded p-0.5 hover:bg-teal-100"
+                                                            >
+                                                                <X size={12} />
+                                                            </button>
+                                                        </span>
+                                                    );
+                                                })}
+                                            </div>
+                                        ) : (
+                                            <p className="mt-1 text-xs text-teal-700">No recipes selected.</p>
+                                        )}
+                                    </div>
+                                </section>
+
+
                             </>
+                        )}
+
+                        {/* ---- Making ---- */}
+                        {tab === "making" && (
+                            <section className="space-y-3">
+                                <div>
+                                    <h3 className="text-sm font-semibold text-slate-900">How to Make</h3>
+                                    <p className="text-xs text-slate-500">Add a preparation overview and ordered steps with optional images.</p>
+                                </div>
+                                <Field label="How to make description">
+                                    <textarea
+                                        value={form.making.description}
+                                        onChange={(e) => setForm((prev) => ({
+                                            ...prev,
+                                            making: { ...prev.making, description: e.target.value },
+                                        }))}
+                                        rows={3}
+                                        placeholder="Describe how the product is prepared"
+                                        className={`${inputClass} resize-y`}
+                                    />
+                                </Field>
+                                <SectionHeader
+                                    title="Preparation steps"
+                                    note="Add as many steps as needed. Existing steps remain unless you remove them."
+                                    actionLabel="Add step"
+                                    onAction={addMakingStep}
+                                />
+                                {form.making.steps.length === 0 ? (
+                                    <EmptyRows text="No preparation steps yet. Add a step to get started." />
+                                ) : (
+                                    <div className="space-y-3">
+                                        {form.making.steps.map((step, index) => (
+                                            <div key={index} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_110px]">
+                                                <div className="space-y-2">
+                                                    <p className="text-xs font-semibold text-slate-500">Step {index + 1}</p>
+                                                    <textarea
+                                                        value={step.description}
+                                                        onChange={(e) => updateMakingStep(index, "description", e.target.value)}
+                                                        rows={2}
+                                                        placeholder={`Describe step ${index + 1}`}
+                                                        className={`${inputClass} resize-y`}
+                                                    />
+                                                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                                        <Upload size={14} />
+                                                        {step.preview ? "Replace step image" : "Upload step image"}
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*"
+                                                            className="sr-only"
+                                                            onChange={(e) => {
+                                                                setMakingStepImage(index, e.target.files?.[0]);
+                                                                e.target.value = "";
+                                                            }}
+                                                        />
+                                                    </label>
+                                                    {step.preview && (
+                                                        <img src={step.preview} alt={`Making step ${index + 1}`} className="h-20 w-28 rounded-lg border border-slate-200 object-cover" />
+                                                    )}
+                                                </div>
+                                                <div className="flex items-start justify-between gap-2 sm:flex-col sm:items-end">
+                                                    <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-600">{index + 1}</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeMakingStep(index)}
+                                                        aria-label={`Remove making step ${index + 1}`}
+                                                        className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </section>
                         )}
 
                         {/* ---- Variants & FAQ ---- */}
@@ -748,7 +1196,18 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                         note={`Sizes or pack options with their own image (up to ${MAX_VARIANTS}).`}
                                         actionLabel="Add variant"
                                         disabled={form.variants.length >= MAX_VARIANTS}
-                                        onAction={() => addRow("variants", { name: "", image: "", file: null, preview: "" })}
+                                        onAction={() => addRow("variants", {
+                                            name: "",
+                                            image: "",
+                                            file: null,
+                                            preview: "",
+                                            banners: "",
+                                            bannerFile: null,
+                                            bannerPreview: "",
+                                            label: "",
+                                            labelFile: null,
+                                            labelPreview: "",
+                                        })}
                                     />
                                     {form.variants.length === 0 ? (
                                         <EmptyRows text="No variants yet." />
@@ -781,6 +1240,50 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                                         placeholder="Variant name, e.g. 500 ml"
                                                         className={inputClass}
                                                     />
+                                                    <label
+                                                        title="Upload variant banner"
+                                                        className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 transition hover:border-teal-400"
+                                                    >
+                                                        {v.bannerPreview ? (
+                                                            <img src={v.bannerPreview} alt={`${v.name || "Variant"} banner`} className="h-full w-full object-cover" />
+                                                        ) : (
+                                                            <span className="px-1 text-center text-[10px] text-slate-500">Banner</span>
+                                                        )}
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*"
+                                                            className="sr-only"
+                                                            onChange={(e) => {
+                                                                setVariantBanner(i, e.target.files?.[0]);
+                                                                e.target.value = "";
+                                                            }}
+                                                        />
+                                                    </label>
+                                                    <label
+                                                        title="Upload variant label"
+                                                        className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 transition hover:border-teal-400"
+                                                    >
+                                                        {v.labelPreview ? (
+                                                            <img
+                                                                src={v.labelPreview}
+                                                                alt={`${v.name || "Variant"} label`}
+                                                                className="h-full w-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <span className="px-1 text-center text-[10px] text-slate-500">
+                                                                Label
+                                                            </span>
+                                                        )}
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*"
+                                                            className="sr-only"
+                                                            onChange={(e) => {
+                                                                setVariantLabel(i, e.target.files?.[0]);
+                                                                e.target.value = "";
+                                                            }}
+                                                        />
+                                                    </label>
                                                     <button
                                                         type="button"
                                                         onClick={() => removeVariant(i)}
@@ -793,6 +1296,20 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                             ))}
                                         </div>
                                     )}
+                                </section>
+
+                                <section>
+                                    <PairRows
+                                        title="Colors"
+                                        note="Add a color name and hex value."
+                                        addLabel="Add color"
+                                        rows={form.colors}
+                                        namePlaceholder="Color name"
+                                        valuePlaceholder="Hex, e.g. #FF0000"
+                                        onAdd={() => addRow("colors", { name: "", value: "" })}
+                                        onChange={(i, field, value) => updateRow("colors", i, field, value)}
+                                        onRemove={(i) => removeRow("colors", i)}
+                                    />
                                 </section>
 
                                 <section>

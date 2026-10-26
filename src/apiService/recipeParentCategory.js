@@ -32,7 +32,6 @@ export const createParent = async (categoryData) => {
 
 export const updateParentCategory = async (id,categoryData) => {
 
-    console.log(categoryData)
     try{
         const response = await axios.put(`${API_URL}/api/recipe/category/parent/${id}`,
             categoryData,
