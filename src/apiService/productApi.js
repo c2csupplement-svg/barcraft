@@ -121,7 +121,6 @@ export const updateProduct = async (id, formData) => {
 
 export const getProduct = async (page = 1, limit = 20) => {
   try {
-    console.log(API_URL)
     const response = await axios.get(
       `${API_URL}/api/product/dashboard?page=${page}&limit=${limit}`,
       {
@@ -200,7 +199,6 @@ export const searchProduct = async (product, page=1, limit=20,) => {
 
 export const updateProductStatus = async (productId, status) => {
 
-  console.log(productId)
   try {
     const response = await axios.patch(
       `${API_URL}/api/product/status/${encodeURIComponent(productId)}`,

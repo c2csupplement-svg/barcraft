@@ -28,10 +28,15 @@ const formatDate = (date) => {
   });
 };
 
-const getCategoryName = (product) =>
-  typeof product.categoryId === "object"
-    ? product.categoryId?.name || product.categoryId?._id || "—"
-    : product.categoryId || "—";
+const getCategoryName = (product) => {
+  const category = product?.categoryId;
+
+  if (!category) return "—";
+
+  return typeof category === "object"
+    ? category.name || category._id || "—"
+    : category;
+};
 
 const errorMessage = (error, fallback) =>
   error?.response?.data?.message || error?.message || fallback;
@@ -96,7 +101,7 @@ export default function ProductPage() {
           ? data.products
           : [];
 
-      const pagination = data?.pagination || {};
+      const pagination = data?.pagination || data?.meta || {};
 
       setProducts(list);
       setTotal(Number(pagination.total ?? data?.total) || 0);
@@ -234,8 +239,8 @@ export default function ProductPage() {
                 Products
               </h1>
               <p className="mt-1.5 max-w-md text-sm text-slate-300">
-                Manage your BarCraft catalogue: flavours, variants, serving
-                notes and what's live in the store.
+                Manage your BarCraft catalogue: flavours, variants, making steps,
+                serving notes and what's live in the store.
               </p>
             </div>
 
@@ -327,13 +332,14 @@ export default function ProductPage() {
           </div>
 
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[1050px] text-left">
+            <table className="w-full min-w-[1200px] text-left">
               <thead>
                 <tr className="bg-slate-50/80 text-xs font-semibold text-slate-500">
                   <th className="px-5 py-3.5">Product</th>
                   <th className="px-5 py-3.5">Category</th>
                   <th className="px-5 py-3.5">Flavour</th>
                   <th className="px-5 py-3.5">Variants</th>
+                  <th className="px-5 py-3.5">Making</th>
                   <th className="px-5 py-3.5">Status</th>
                   <th className="px-5 py-3.5">Created</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
@@ -344,7 +350,7 @@ export default function ProductPage() {
                 {loading ? (
                   Array.from({ length: 5 }).map((_, i) => (
                     <tr key={i}>
-                      {Array.from({ length: 7 }).map((__, c) => (
+                      {Array.from({ length: 8 }).map((__, c) => (
                         <td key={c} className="px-5 py-5">
                           <div className="h-5 animate-pulse rounded-lg bg-slate-100" />
                         </td>
@@ -353,7 +359,7 @@ export default function ProductPage() {
                   ))
                 ) : products.length === 0 ? (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={8}>
                       <EmptyState search={search} onAdd={openCreate} />
                     </td>
                   </tr>
@@ -421,6 +427,15 @@ export default function ProductPage() {
                               <span className="text-xs text-slate-400">—</span>
                             )}
                           </div>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="text-sm font-medium text-slate-800">
+                            {product.making?.steps?.length || 0} steps
+                          </div>
+                          <p className="mt-0.5 max-w-[180px] truncate text-xs text-slate-500">
+                            {product.making?.description || "No making instructions"}
+                          </p>
                         </td>
 
                         <td className="px-5 py-4">
