@@ -139,7 +139,7 @@ export default function ReviewUpdatePage({
         }
       });
 
-      console.log("Product ID:", productId);
+
 
       const response = await addReview(
         productId,
