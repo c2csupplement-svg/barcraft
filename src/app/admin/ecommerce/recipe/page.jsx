@@ -372,7 +372,7 @@ export default function Recipe() {
                 throw new Error(data.message || "Failed to fetch recipes.");
             }
 
-            setRecipes(Array.isArray(data?.recipes) ? data.recipes : []);
+            setRecipes(data?.recipes ? data.recipes : []);
             setTotal(Number(data?.total ?? data?.count ?? 0));
             setTotalPages(Math.max(1, Number(data?.totalPages || 1)));
         } catch (error) {

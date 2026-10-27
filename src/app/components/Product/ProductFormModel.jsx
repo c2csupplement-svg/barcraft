@@ -11,8 +11,8 @@ import {
     updateProduct,
 } from "@/apiService/productApi.js";
 
-import {getRecipe} from "@/apiService/recipe.js"
-        
+import { getRecipe } from "@/apiService/recipe.js"
+
 const slugify = (value) => value
     .toLowerCase()
     .trim()
@@ -25,267 +25,265 @@ const errorMessage = (error, fallback) =>
 
 
 function Field({ label, required, hint, error, children }) {
-  return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <label className="text-sm font-medium text-slate-700">
-          {label} {required && <span className="text-rose-500">*</span>}
-        </label>
-        {hint && <span className="text-xs text-slate-400">{hint}</span>}
-      </div>
-      {children}
-      {error && <p className="mt-1.5 text-xs text-rose-600">{error}</p>}
-    </div>
-  );
+    return (
+        <div>
+            <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-sm font-medium text-slate-700">
+                    {label} {required && <span className="text-rose-500">*</span>}
+                </label>
+                {hint && <span className="text-xs text-slate-400">{hint}</span>}
+            </div>
+            {children}
+            {error && <p className="mt-1.5 text-xs text-rose-600">{error}</p>}
+        </div>
+    );
 }
 
 function ChipInput({ values, onChange, placeholder }) {
-  const [draft, setDraft] = useState("");
+    const [draft, setDraft] = useState("");
 
-  const add = () => {
-    const value = draft.trim();
-    if (value && !values.includes(value)) onChange([...values, value]);
-    setDraft("");
-  };
+    const add = () => {
+        const value = draft.trim();
+        if (value && !values.includes(value)) onChange([...values, value]);
+        setDraft("");
+    };
 
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-2 transition focus-within:border-teal-500 focus-within:ring-4 focus-within:ring-teal-500/10">
-      <div className="flex flex-wrap gap-1.5">
-        {values.map((item) => (
-          <span
-            key={item}
-            className="inline-flex items-center gap-1 rounded-lg bg-teal-50 py-1 pl-2.5 pr-1.5 text-xs font-medium text-teal-700"
-          >
-            {item}
-            <button
-              type="button"
-              aria-label={`Remove ${item}`}
-              onClick={() => onChange(values.filter((v) => v !== item))}
-              className="rounded p-0.5 hover:bg-teal-100"
-            >
-              <X size={12} />
-            </button>
-          </span>
-        ))}
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") {
-              e.preventDefault();
-              add();
-            } else if (e.key === "Backspace" && !draft && values.length) {
-              onChange(values.slice(0, -1));
-            }
-          }}
-          onBlur={add}
-          placeholder={values.length ? "" : placeholder}
-          className="min-w-[140px] flex-1 bg-transparent px-2 py-1 text-sm outline-none placeholder:text-slate-400"
-        />
-      </div>
-    </div>
-  );
+    return (
+        <div className="rounded-xl border border-slate-200 bg-white p-2 transition focus-within:border-teal-500 focus-within:ring-4 focus-within:ring-teal-500/10">
+            <div className="flex flex-wrap gap-1.5">
+                {values.map((item) => (
+                    <span
+                        key={item}
+                        className="inline-flex items-center gap-1 rounded-lg bg-teal-50 py-1 pl-2.5 pr-1.5 text-xs font-medium text-teal-700"
+                    >
+                        {item}
+                        <button
+                            type="button"
+                            aria-label={`Remove ${item}`}
+                            onClick={() => onChange(values.filter((v) => v !== item))}
+                            className="rounded p-0.5 hover:bg-teal-100"
+                        >
+                            <X size={12} />
+                        </button>
+                    </span>
+                ))}
+                <input
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === ",") {
+                            e.preventDefault();
+                            add();
+                        } else if (e.key === "Backspace" && !draft && values.length) {
+                            onChange(values.slice(0, -1));
+                        }
+                    }}
+                    onBlur={add}
+                    placeholder={values.length ? "" : placeholder}
+                    className="min-w-[140px] flex-1 bg-transparent px-2 py-1 text-sm outline-none placeholder:text-slate-400"
+                />
+            </div>
+        </div>
+    );
 }
 
 function PairRows({ title, note, addLabel, rows, namePlaceholder, valuePlaceholder, onAdd, onChange, onRemove }) {
-  return (
-    <section>
-      <SectionHeader title={title} note={note} actionLabel={addLabel} onAction={onAdd} />
-      {rows.length === 0 ? (
-        <EmptyRows text={`No ${title.toLowerCase()} yet.`} />
-      ) : (
-        <div className="space-y-2.5">
-          {rows.map((row, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <input
-                value={row.name}
-                onChange={(e) => onChange(i, "name", e.target.value)}
-                placeholder={namePlaceholder}
-                className={inputClass}
-              />
-              <input
-                value={row.value}
-                onChange={(e) => onChange(i, "value", e.target.value)}
-                placeholder={valuePlaceholder}
-                className={inputClass}
-              />
-              <button
-                type="button"
-                onClick={() => onRemove(i)}
-                aria-label={`Remove ${title.toLowerCase()} row`}
-                className="rounded-lg p-2.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
+    return (
+        <section>
+            <SectionHeader title={title} note={note} actionLabel={addLabel} onAction={onAdd} />
+            {rows.length === 0 ? (
+                <EmptyRows text={`No ${title.toLowerCase()} yet.`} />
+            ) : (
+                <div className="space-y-2.5">
+                    {rows.map((row, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                            <input
+                                value={row.name}
+                                onChange={(e) => onChange(i, "name", e.target.value)}
+                                placeholder={namePlaceholder}
+                                className={inputClass}
+                            />
+                            <input
+                                value={row.value}
+                                onChange={(e) => onChange(i, "value", e.target.value)}
+                                placeholder={valuePlaceholder}
+                                className={inputClass}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => onRemove(i)}
+                                aria-label={`Remove ${title.toLowerCase()} row`}
+                                className="rounded-lg p-2.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            >
+                                <Trash2 size={16} />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </section>
+    );
 }
 
 function ImageDrop({ title, description, preview, error, changed, onFile, onUndo }) {
-  const [dragging, setDragging] = useState(false);
+    const [dragging, setDragging] = useState(false);
 
-  return (
-    <div className="rounded-2xl border border-slate-200 p-4">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5 text-slate-700">
-          <span className="rounded-lg bg-slate-100 p-2">
-            <ImageIcon size={18} />
-          </span>
-          <div>
-            <h3 className="text-sm font-semibold">{title}</h3>
-            <p className="text-xs text-slate-500">{description}</p>
-          </div>
-        </div>
-        {changed && (
-          <button
-            type="button"
-            onClick={onUndo}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100"
-          >
-            <Undo2 size={13} />
-            Undo
-          </button>
-        )}
-      </div>
-
-      <label
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          onFile(e.dataTransfer.files?.[0]);
-        }}
-        className={`group relative flex h-44 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center transition ${
-          dragging
-            ? "border-teal-500 bg-teal-50"
-            : "border-slate-300 bg-slate-50 hover:border-teal-400 hover:bg-teal-50/40"
-        }`}
-      >
-        {preview ? (
-          <>
-            <img src={preview} alt={`${title} preview`} className="h-full w-full object-cover" />
-            <div className="absolute inset-0 flex items-center justify-center bg-slate-900/55 opacity-0 transition group-hover:opacity-100">
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-white">
-                <Upload size={16} />
-                Replace image
-              </span>
+    return (
+        <div className="rounded-2xl border border-slate-200 p-4">
+            <div className="mb-3 flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5 text-slate-700">
+                    <span className="rounded-lg bg-slate-100 p-2">
+                        <ImageIcon size={18} />
+                    </span>
+                    <div>
+                        <h3 className="text-sm font-semibold">{title}</h3>
+                        <p className="text-xs text-slate-500">{description}</p>
+                    </div>
+                </div>
+                {changed && (
+                    <button
+                        type="button"
+                        onClick={onUndo}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100"
+                    >
+                        <Undo2 size={13} />
+                        Undo
+                    </button>
+                )}
             </div>
-          </>
-        ) : (
-          <div className="px-4">
-            <Upload size={24} className="mx-auto mb-2 text-slate-400" />
-            <p className="text-sm font-semibold text-slate-700">Drop an image or click to browse</p>
-            <p className="mt-1 text-xs text-slate-500">PNG, JPG, WEBP up to 5 MB</p>
-          </div>
-        )}
-        <input
-          type="file"
-          accept="image/*"
-          className="sr-only"
-          onChange={(e) => {
-            onFile(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-      </label>
 
-      {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
-    </div>
-  );
+            <label
+                onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    onFile(e.dataTransfer.files?.[0]);
+                }}
+                className={`group relative flex h-44 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center transition ${dragging
+                    ? "border-teal-500 bg-teal-50"
+                    : "border-slate-300 bg-slate-50 hover:border-teal-400 hover:bg-teal-50/40"
+                    }`}
+            >
+                {preview ? (
+                    <>
+                        <img src={preview} alt={`${title} preview`} className="h-full w-full object-cover" />
+                        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/55 opacity-0 transition group-hover:opacity-100">
+                            <span className="inline-flex items-center gap-2 text-sm font-semibold text-white">
+                                <Upload size={16} />
+                                Replace image
+                            </span>
+                        </div>
+                    </>
+                ) : (
+                    <div className="px-4">
+                        <Upload size={24} className="mx-auto mb-2 text-slate-400" />
+                        <p className="text-sm font-semibold text-slate-700">Drop an image or click to browse</p>
+                        <p className="mt-1 text-xs text-slate-500">PNG, JPG, WEBP up to 5 MB</p>
+                    </div>
+                )}
+                <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={(e) => {
+                        onFile(e.target.files?.[0]);
+                        e.target.value = "";
+                    }}
+                />
+            </label>
+
+            {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
+        </div>
+    );
 }
 
 const TABS = [
-  { id: "basics", label: "Basics", icon: Info },
-  { id: "images", label: "Images", icon: ImageIcon },
-  { id: "details", label: "Details", icon: Wine },
-  { id: "making", label: "Making", icon: ChefHat },
-  { id: "extras", label: "Variants, Color & FAQ", icon: HelpCircle },
-  { id: "seo", label: "SEO", icon: Globe },
+    { id: "basics", label: "Basics", icon: Info },
+    { id: "images", label: "Images", icon: ImageIcon },
+    { id: "details", label: "Details", icon: Wine },
+    { id: "making", label: "Making", icon: ChefHat },
+    { id: "extras", label: "Variants, Color & FAQ", icon: HelpCircle },
+    { id: "seo", label: "SEO", icon: Globe },
 ];
 
 const SOCIALS = [
-  { label: "Open Graph", prefix: "og" },
-  { label: "Twitter", prefix: "twitter" },
-  { label: "Facebook", prefix: "facebook" },
+    { label: "Open Graph", prefix: "og" },
+    { label: "Twitter", prefix: "twitter" },
+    { label: "Facebook", prefix: "facebook" },
 ];
 
 function StatusSwitch({ checked, onClick, busy, hideLabel }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={busy}
-      onClick={onClick}
-      className="inline-flex items-center gap-2.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:opacity-60"
-    >
-      <span className={`relative h-6 w-11 rounded-full transition-colors ${checked ? "bg-emerald-500" : "bg-slate-300"}`}>
-        <span
-          className={`absolute top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-all ${
-            checked ? "left-[22px]" : "left-0.5"
-          }`}
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            disabled={busy}
+            onClick={onClick}
+            className="inline-flex items-center gap-2.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:opacity-60"
         >
-          {busy && <RefreshCw size={11} className="animate-spin text-slate-500" />}
-        </span>
-      </span>
-      {!hideLabel && (
-        <span className={`text-xs font-semibold ${checked ? "text-emerald-700" : "text-slate-500"}`}>
-          {checked ? "Active" : "Inactive"}
-        </span>
-      )}
-    </button>
-  );
+            <span className={`relative h-6 w-11 rounded-full transition-colors ${checked ? "bg-emerald-500" : "bg-slate-300"}`}>
+                <span
+                    className={`absolute top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"
+                        }`}
+                >
+                    {busy && <RefreshCw size={11} className="animate-spin text-slate-500" />}
+                </span>
+            </span>
+            {!hideLabel && (
+                <span className={`text-xs font-semibold ${checked ? "text-emerald-700" : "text-slate-500"}`}>
+                    {checked ? "Active" : "Inactive"}
+                </span>
+            )}
+        </button>
+    );
 }
 
 function SectionHeader({ title, note, actionLabel, onAction, disabled }) {
-  return (
-    <div className="mb-3 flex items-end justify-between gap-3">
-      <div>
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        <p className="text-xs text-slate-500">{note}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onAction}
-        disabled={disabled}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <Plus size={14} />
-        {actionLabel}
-      </button>
-    </div>
-  );
+    return (
+        <div className="mb-3 flex items-end justify-between gap-3">
+            <div>
+                <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+                <p className="text-xs text-slate-500">{note}</p>
+            </div>
+            <button
+                type="button"
+                onClick={onAction}
+                disabled={disabled}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+                <Plus size={14} />
+                {actionLabel}
+            </button>
+        </div>
+    );
 }
 
 function EmptyRows({ text }) {
-  return (
-    <div className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
-      {text}
-    </div>
-  );
+    return (
+        <div className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+            {text}
+        </div>
+    );
 }
 
 
 function validateImage(file) {
-  if (!file.type.startsWith("image/")) return "Please select a valid image.";
-  if (file.size > 5 * 1024 * 1024) return "Image size must not exceed 5 MB.";
-  return "";
+    if (!file.type.startsWith("image/")) return "Please select a valid image.";
+    if (file.size > 5 * 1024 * 1024) return "Image size must not exceed 5 MB.";
+    return "";
 }
 
 const MAX_VARIANTS = 10;
 
 const inputClass =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
+    "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
 
-  const getProductId = (product) => product?._id || product?.id;
+const getProductId = (product) => product?._id || product?.id;
 
 export default function ProductFormModal({ product, categories, onClose, onSaved }) {
     const isEdit = Boolean(product);
@@ -298,6 +296,8 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         { key: "bottle", title: "Bottle image", description: "Bottle shot for the product page", existing: product?.bottleImage || "" },
     ];
 
+    const LIMIT = 10;
+
     const [tab, setTab] = useState("basics");
     const [saving, setSaving] = useState(false);
     const [submitError, setSubmitError] = useState("");
@@ -307,6 +307,10 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
     const [recipesLoading, setRecipesLoading] = useState(false);
     const [recipesError, setRecipesError] = useState("");
     const [recipeSearch, setRecipeSearch] = useState("");
+    const [recipePage, setRecipePage] = useState(1);
+    const [recipeTotalPages, setRecipeTotalPages] = useState(1);
+    const [recipeTotal, setRecipeTotal] = useState(0);
+    const [recipeRefresh, setRecipeRefresh] = useState(0);
 
     const [form, setForm] = useState(() => ({
         name: product?.name || "",
@@ -408,18 +412,26 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
             setRecipesError("");
 
             try {
-                const response = await getRecipe();
-                const data = response?.data ?? response;
-                const recipeList =
-                    (Array.isArray(data?.recipes) && data.recipes) ||
-                    (Array.isArray(data?.data?.recipes) && data.data.recipes) ||
-                    (Array.isArray(data?.data) && data.data) ||
-                    (Array.isArray(data) && data) ||
-                    [];
+                const response = await getRecipe(
+                    recipePage,
+                    LIMIT,
+                    recipeSearch.trim()
+                );
 
-                if (!cancelled) setAvailableRecipes(recipeList);
+                const data = response?.data ?? response;
+
+                if (cancelled) return;
+
+                setAvailableRecipes(
+                    Array.isArray(data?.recipes) ? data.recipes : []
+                );
+
+                setRecipeTotalPages(
+                    Math.max(1, Number(data?.totalPages) || 1)
+                );
+
+                setRecipeTotal(Number(data?.total) || 0);
             } catch (error) {
-                console.error("Fetch recipes error:", error);
                 if (!cancelled) {
                     setRecipesError(
                         error?.response?.data?.message ||
@@ -428,7 +440,9 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                     );
                 }
             } finally {
-                if (!cancelled) setRecipesLoading(false);
+                if (!cancelled) {
+                    setRecipesLoading(false);
+                }
             }
         };
 
@@ -437,7 +451,7 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [recipePage, recipeSearch, recipeRefresh]);
 
     useEffect(() => {
         const urls = blobUrls.current;
@@ -960,7 +974,9 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
 
                                 <section className="space-y-3">
                                     <div>
-                                        <h3 className="text-sm font-semibold text-slate-900">Select recipes</h3>
+                                        <h3 className="text-sm font-semibold text-slate-900">
+                                            Select recipes
+                                        </h3>
                                         <p className="text-xs text-slate-500">
                                             Choose one or more recipes. Their MongoDB IDs will be saved to this product.
                                         </p>
@@ -969,7 +985,10 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                     <input
                                         type="search"
                                         value={recipeSearch}
-                                        onChange={(e) => setRecipeSearch(e.target.value)}
+                                        onChange={(e) => {
+                                            setRecipeSearch(e.target.value);
+                                            setRecipePage(1);
+                                        }}
                                         placeholder="Search recipes by name or slug..."
                                         className={inputClass}
                                     />
@@ -985,115 +1004,152 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                                 {recipesError}
                                                 <button
                                                     type="button"
-                                                    onClick={async () => {
-                                                        setRecipesLoading(true);
-                                                        setRecipesError("");
-                                                        try {
-                                                            const response = await getRecipe();
-                                                            const data = response?.data ?? response;
-                                                            const list =
-                                                                (Array.isArray(data?.recipes) && data.recipes) ||
-                                                                (Array.isArray(data?.data?.recipes) && data.data.recipes) ||
-                                                                (Array.isArray(data?.data) && data.data) ||
-                                                                (Array.isArray(data) && data) ||
-                                                                [];
-                                                            setAvailableRecipes(list);
-                                                        } catch (error) {
-                                                            setRecipesError(error?.response?.data?.message || error?.message || "Unable to load recipes.");
-                                                        } finally {
-                                                            setRecipesLoading(false);
-                                                        }
-                                                    }}
+                                                    onClick={() => setRecipeRefresh((value) => value + 1)}
                                                     className="ml-2 font-semibold underline"
                                                 >
                                                     Retry
                                                 </button>
                                             </div>
-                                        ) : availableRecipes.filter((recipe) => {
-                                            const query = recipeSearch.trim().toLowerCase();
-                                            return !query ||
-                                                String(recipe?.name || "").toLowerCase().includes(query) ||
-                                                String(recipe?.slug || "").toLowerCase().includes(query);
-                                        }).length ? (
-                                            availableRecipes
-                                                .filter((recipe) => {
-                                                    const query = recipeSearch.trim().toLowerCase();
-                                                    return !query ||
-                                                        String(recipe?.name || "").toLowerCase().includes(query) ||
-                                                        String(recipe?.slug || "").toLowerCase().includes(query);
-                                                })
-                                                .map((recipe) => {
-                                                    const recipeId = String(recipe?._id || recipe?.id || "");
-                                                    if (!recipeId) return null;
-                                                    const selected = form.recipe.includes(recipeId);
+                                        ) : availableRecipes.length > 0 ? (
+                                            availableRecipes.map((recipe) => {
+                                                const recipeId = String(recipe?._id || recipe?.id || "");
 
-                                                    return (
-                                                        <label
-                                                            key={recipeId}
-                                                            className="flex cursor-pointer items-start gap-3 rounded-lg p-2.5 transition hover:bg-slate-50"
-                                                        >
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={selected}
-                                                                onChange={(e) => {
-                                                                    const next = e.target.checked
-                                                                        ? [...new Set([...form.recipe, recipeId])]
-                                                                        : form.recipe.filter((id) => id !== recipeId);
-                                                                    set("recipe", next);
-                                                                }}
-                                                                className="mt-1 h-4 w-4 accent-teal-600"
+                                                if (!recipeId) return null;
+
+                                                const selected = form.recipe.includes(recipeId);
+
+                                                return (
+                                                    <label
+                                                        key={recipeId}
+                                                        className="flex cursor-pointer items-start gap-3 rounded-lg p-2.5 transition hover:bg-slate-50"
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selected}
+                                                            onChange={(e) => {
+                                                                const next = e.target.checked
+                                                                    ? [...new Set([...form.recipe, recipeId])]
+                                                                    : form.recipe.filter(
+                                                                        (id) => id !== recipeId
+                                                                    );
+
+                                                                set("recipe", next);
+                                                            }}
+                                                            className="mt-1 h-4 w-4 accent-teal-600"
+                                                        />
+
+                                                        {recipe.image ? (
+                                                            <img
+                                                                src={recipe.image}
+                                                                alt={recipe.name || "Recipe"}
+                                                                className="h-12 w-12 shrink-0 rounded-lg object-cover"
                                                             />
-                                                            {recipe.image ? (
-                                                                <img
-                                                                    src={recipe.image}
-                                                                    alt={recipe.name || "Recipe"}
-                                                                    className="h-12 w-12 shrink-0 rounded-lg object-cover"
-                                                                />
-                                                            ) : (
-                                                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                                                                    <ChefHat size={18} />
-                                                                </div>
-                                                            )}
-                                                            <span className="min-w-0 flex-1">
-                                                                <span className="block text-sm font-semibold text-slate-800">
-                                                                    {recipe.name || "Untitled recipe"}
-                                                                </span>
-                                                                {recipe.slug && (
-                                                                    <span className="block truncate text-xs text-slate-500">{recipe.slug}</span>
-                                                                )}
-                                                                <span className="mt-1 block text-xs text-slate-500">
-                                                                    {Array.isArray(recipe.ingredient) ? `${recipe.ingredient.length} ingredients` : "Ingredients not listed"}
-                                                                    {" · "}
-                                                                    {Array.isArray(recipe.makingstep) ? `${recipe.makingstep.length} making steps` : "Steps not listed"}
-                                                                </span>
+                                                        ) : (
+                                                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                                                                <ChefHat size={18} />
+                                                            </div>
+                                                        )}
+
+                                                        <span className="min-w-0 flex-1">
+                                                            <span className="block text-sm font-semibold text-slate-800">
+                                                                {recipe.name || "Untitled recipe"}
                                                             </span>
-                                                        </label>
-                                                    );
-                                                })
+
+                                                            {recipe.slug && (
+                                                                <span className="block truncate text-xs text-slate-500">
+                                                                    {recipe.slug}
+                                                                </span>
+                                                            )}
+
+                                                            <span className="mt-1 block text-xs text-slate-500">
+                                                                {Array.isArray(recipe.ingredient)
+                                                                    ? `${recipe.ingredient.length} ingredients`
+                                                                    : "Ingredients not listed"}
+                                                                {" · "}
+                                                                {Array.isArray(recipe.makingstep)
+                                                                    ? `${recipe.makingstep.length} making steps`
+                                                                    : "Steps not listed"}
+                                                            </span>
+                                                        </span>
+                                                    </label>
+                                                );
+                                            })
                                         ) : (
                                             <p className="p-4 text-center text-sm text-slate-500">
-                                                {availableRecipes.length ? "No recipes match your search." : "No recipes available."}
+                                                No recipes found.
                                             </p>
                                         )}
+                                    </div>
+
+                                    <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <p className="text-xs text-slate-600">
+                                            Total recipes: {recipeTotal}
+                                            {" · "}
+                                            Page {recipePage} of {recipeTotalPages}
+                                        </p>
+
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                disabled={recipesLoading || recipePage <= 1}
+                                                onClick={() =>
+                                                    setRecipePage((page) => Math.max(1, page - 1))
+                                                }
+                                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                            >
+                                                Previous
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    recipesLoading ||
+                                                    recipePage >= recipeTotalPages
+                                                }
+                                                onClick={() =>
+                                                    setRecipePage((page) =>
+                                                        Math.min(recipeTotalPages, page + 1)
+                                                    )
+                                                }
+                                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                            >
+                                                Next
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <div className="rounded-xl bg-teal-50 p-3">
                                         <p className="text-xs font-semibold text-teal-800">
                                             Selected recipes ({form.recipe.length})
                                         </p>
-                                        {form.recipe.length ? (
+
+                                        {form.recipe.length > 0 ? (
                                             <div className="mt-2 flex flex-wrap gap-2">
                                                 {form.recipe.map((id) => {
                                                     const recipe = availableRecipes.find(
-                                                        (item) => String(item?._id || item?.id || "") === String(id)
+                                                        (item) =>
+                                                            String(item?._id || item?.id || "") ===
+                                                            String(id)
                                                     );
+
                                                     return (
-                                                        <span key={id} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-teal-800 ring-1 ring-teal-100">
+                                                        <span
+                                                            key={id}
+                                                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-teal-800 ring-1 ring-teal-100"
+                                                        >
                                                             {recipe?.name || id}
+
                                                             <button
                                                                 type="button"
                                                                 aria-label={`Remove recipe ${recipe?.name || id}`}
-                                                                onClick={() => set("recipe", form.recipe.filter((recipeId) => recipeId !== id))}
+                                                                onClick={() =>
+                                                                    set(
+                                                                        "recipe",
+                                                                        form.recipe.filter(
+                                                                            (recipeId) => recipeId !== id
+                                                                        )
+                                                                    )
+                                                                }
                                                                 className="rounded p-0.5 hover:bg-teal-100"
                                                             >
                                                                 <X size={12} />
@@ -1103,16 +1159,15 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                                 })}
                                             </div>
                                         ) : (
-                                            <p className="mt-1 text-xs text-teal-700">No recipes selected.</p>
+                                            <p className="mt-1 text-xs text-teal-700">
+                                                No recipes selected.
+                                            </p>
                                         )}
                                     </div>
                                 </section>
-
-
                             </>
                         )}
 
-                        {/* ---- Making ---- */}
                         {tab === "making" && (
                             <section className="space-y-3">
                                 <div>
@@ -1186,8 +1241,6 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                 )}
                             </section>
                         )}
-
-                        {/* ---- Variants & FAQ ---- */}
                         {tab === "extras" && (
                             <>
                                 <section>
@@ -1356,7 +1409,6 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                             </>
                         )}
 
-                        {/* ---- SEO ---- */}
                         {tab === "seo" && (
                             <>
                                 <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">

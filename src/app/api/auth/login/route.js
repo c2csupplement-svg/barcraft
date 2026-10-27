@@ -5,7 +5,7 @@ export async function POST(req) {
     const body = await req.json();
 
     const baseUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BASE_URL;
-    console.log("BASE_URL:", JSON.stringify(baseUrl));
+
 
     const response = await fetch(
       `${baseUrl}/api/auth/login`,
