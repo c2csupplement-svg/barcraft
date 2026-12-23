@@ -125,8 +125,16 @@ function PairRows({ title, note, addLabel, rows, namePlaceholder, valuePlacehold
     );
 }
 
-function ImageDrop({ title, description, preview, error, changed, onFile, onUndo }) {
+function ImageDrop({ title, description, preview, error, changed, onFile, onUndo, multiple = false }) {
     const [dragging, setDragging] = useState(false);
+    const previews = multiple
+        ? (Array.isArray(preview) ? preview : preview ? [preview] : [])
+        : (preview ? [preview] : []);
+
+    const handleFiles = (fileList) => {
+        const files = Array.from(fileList || []);
+        onFile(multiple ? files : files[0]);
+    };
 
     return (
         <div className="rounded-2xl border border-slate-200 p-4">
@@ -161,41 +169,50 @@ function ImageDrop({ title, description, preview, error, changed, onFile, onUndo
                 onDrop={(e) => {
                     e.preventDefault();
                     setDragging(false);
-                    onFile(e.dataTransfer.files?.[0]);
+                    handleFiles(e.dataTransfer.files);
                 }}
-                className={`group relative flex h-44 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center transition ${dragging
+                className={`group relative flex min-h-44 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed p-3 text-center transition ${dragging
                     ? "border-teal-500 bg-teal-50"
                     : "border-slate-300 bg-slate-50 hover:border-teal-400 hover:bg-teal-50/40"
                     }`}
             >
-                {preview ? (
-                    <>
-                        <img src={preview} alt={`${title} preview`} className="h-full w-full object-cover" />
-                        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/55 opacity-0 transition group-hover:opacity-100">
-                            <span className="inline-flex items-center gap-2 text-sm font-semibold text-white">
-                                <Upload size={16} />
-                                Replace image
-                            </span>
-                        </div>
-                    </>
+                {previews.length > 0 ? (
+                    <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
+                        {previews.map((src, index) => (
+                            <img
+                                key={`${src}-${index}`}
+                                src={src}
+                                alt={`${title} ${index + 1}`}
+                                className="h-24 w-full rounded-lg object-cover"
+                            />
+                        ))}
+                    </div>
                 ) : (
                     <div className="px-4">
                         <Upload size={24} className="mx-auto mb-2 text-slate-400" />
-                        <p className="text-sm font-semibold text-slate-700">Drop an image or click to browse</p>
-                        <p className="mt-1 text-xs text-slate-500">PNG, JPG, WEBP up to 5 MB</p>
+                        <p className="text-sm font-semibold text-slate-700">
+                            Drop {multiple ? "images" : "an image"} or click to browse
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">PNG, JPG, WEBP up to 5 MB each</p>
                     </div>
                 )}
                 <input
                     type="file"
                     accept="image/*"
+                    multiple={multiple}
                     className="sr-only"
                     onChange={(e) => {
-                        onFile(e.target.files?.[0]);
+                        handleFiles(e.target.files);
                         e.target.value = "";
                     }}
                 />
             </label>
 
+            {multiple && (
+                <p className="mt-2 text-xs text-slate-500">
+                    You can select multiple images at once.
+                </p>
+            )}
             {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
         </div>
     );
@@ -289,11 +306,9 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
     const isEdit = Boolean(product);
     const seoData = product?.seo || {};
 
-
     const imageFields = [
-        { key: "featureImage", title: "Feature image", description: "Main picture shown on product cards", existing: product?.featureImage || "" },
-        { key: "image", title: "Product image", description: "Secondary product picture", existing: product?.image || "" },
-        { key: "bottle", title: "Bottle image", description: "Bottle shot for the product page", existing: product?.bottleImage || "" },
+        { key: "featureImage", title: "Feature image", description: "Main picture shown on product cards", existing: product?.featuredimg || product?.featureImage || "" },
+        { key: "images", title: "Product images", description: "Upload multiple additional product images", existing: Array.isArray(product?.images) ? product.images : product?.image ? [product.image] : [] },
     ];
 
     const LIMIT = 10;
@@ -314,13 +329,25 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
 
     const [form, setForm] = useState(() => ({
         name: product?.name || "",
+        title: product?.title || "",
         slug: product?.slug || "",
-        shortDes: product?.shortDes || "",
+        sku: product?.sku || "",
+        shortDes: product?.title || "",
         description: product?.description || "",
+        weight: product?.weight ?? "0",
+        length: product?.length ?? "0",
+        breadth: product?.breadth ?? "0",
+        height: product?.height ?? "0",
+        hsnCode: product?.hsnCode || "",
+        taxRate: product?.taxRate ?? "0",
+        brandId: product?.brandId ?? "",
         categoryId:
-            typeof product?.categoryId === "object"
-                ? product.categoryId?._id || ""
-                : product?.categoryId || "",
+            product?.category?.id ??
+            product?.category?.connect?.id ??
+            product?.categoryId?.id ??
+            product?.categoryId?._id ??
+            product?.categoryId ??
+            "",
         flavourName: product?.flavour?.name || "",
         flavourDes: product?.flavour?.des || "",
         serve: product?.serve || "",
@@ -340,7 +367,11 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
             })),
         },
         variants: (product?.variants || []).map((v) => ({
-            name: v.name || "",
+            name: v.flavour || "",
+            size: v.size || "",
+            price: v.price ?? "",
+            discountedPrice: v.discountedPrice ?? "",
+            stockQuantity: v.stockQuantity ?? 0,
             image: v.image || "",
             file: null,
             preview: v.image || "",
@@ -355,8 +386,20 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
             name: color.name || "",
             value: color.hex || "",
         })),
-        faq: (product?.faq || []).map((f) => ({ question: f.question || "", answer: f.answer || "" })),
-        status: product?.status ?? true,
+        faq: (product?.faqs || product?.faq || []).map((f) => ({ question: f.question || "", answer: f.answer || "" })),
+        keyBenefits: Array.isArray(product?.keyBenefits) ? product.keyBenefits : [],
+        howToUse: Array.isArray(product?.howToUse) ? product.howToUse : [],
+        safetyInformation: Array.isArray(product?.safetyInformation) ? product.safetyInformation : [],
+        whatToAvoid: Array.isArray(product?.whatToAvoid) ? product.whatToAvoid : [],
+        whoShouldUse: Array.isArray(product?.whoShouldUse) ? product.whoShouldUse : [],
+        whychooseus: Array.isArray(product?.whychooseus) ? product.whychooseus : [],
+        isFeatured: Boolean(product?.isFeatured),
+        isTrending: Boolean(product?.isTrending),
+        isPopular: Boolean(product?.isPopular),
+        isTopRated: Boolean(product?.isTopRated),
+        isRecent: Boolean(product?.isRecent),
+        isCombo: Boolean(product?.isCombo),
+        status: product ? product.status === "active" : true,
         seo: {
             metaTitle: seoData.metaTitle || "",
             metaDescription: seoData.metaDescription || "",
@@ -374,7 +417,7 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         },
     }));
 
-    const [images, setImages] = useState({ featureImage: null, image: null, bottle: null });
+    const [images, setImages] = useState({ featureImage: null, images: [] });
     const [previews, setPreviews] = useState(() =>
         Object.fromEntries(imageFields.map((f) => [f.key, f.existing]))
     );
@@ -473,23 +516,53 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
-    const setImage = (key, file) => {
+    const setImage = (key, selectedFiles) => {
+        if (key === "images") {
+            const files = Array.isArray(selectedFiles) ? selectedFiles : [selectedFiles].filter(Boolean);
+            if (!files.length) return;
+
+            const invalidFile = files.find((file) => validateImage(file));
+            if (invalidFile) {
+                setImageErrors((prev) => ({ ...prev, images: validateImage(invalidFile) }));
+                return;
+            }
+
+            const urls = files.map((file) => makePreview(file));
+            setPreviews((prev) => ({
+                ...prev,
+                images: [...(Array.isArray(prev.images) ? prev.images : []), ...urls],
+            }));
+            setImages((prev) => ({
+                ...prev,
+                images: [...(Array.isArray(prev.images) ? prev.images : []), ...files],
+            }));
+            setImageErrors((prev) => ({ ...prev, images: "" }));
+            return;
+        }
+
+        const file = selectedFiles;
         if (!file) return;
         const err = validateImage(file);
-        setImageErrors((p) => ({ ...p, [key]: err }));
+        setImageErrors((prev) => ({ ...prev, [key]: err }));
         if (err) return;
 
         dropPreview(previews[key]);
         const url = makePreview(file);
-        setPreviews((p) => ({ ...p, [key]: url }));
-        setImages((p) => ({ ...p, [key]: file }));
+        setPreviews((prev) => ({ ...prev, [key]: url }));
+        setImages((prev) => ({ ...prev, [key]: file }));
     };
 
     const undoImage = (key, existing) => {
-        dropPreview(previews[key]);
-        setPreviews((p) => ({ ...p, [key]: existing }));
-        setImages((p) => ({ ...p, [key]: null }));
-        setImageErrors((p) => ({ ...p, [key]: "" }));
+        if (key === "images") {
+            (Array.isArray(previews.images) ? previews.images : []).forEach(dropPreview);
+            setPreviews((prev) => ({ ...prev, images: existing || [] }));
+            setImages((prev) => ({ ...prev, images: [] }));
+        } else {
+            dropPreview(previews[key]);
+            setPreviews((prev) => ({ ...prev, [key]: existing }));
+            setImages((prev) => ({ ...prev, [key]: null }));
+        }
+        setImageErrors((prev) => ({ ...prev, [key]: "" }));
     };
 
     const updateRow = (key, index, field, value) =>
@@ -634,140 +707,149 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
     };
 
     const handleSubmit = async (e) => {
-        e.preventDefault();
-        setSubmitError("");
-        if (!validate()) return;
+    e.preventDefault();
 
-        const clean = (rows) =>
-            rows
-                .filter((r) => r.name.trim())
-                .map((r) => ({ name: r.name.trim(), value: r.value.trim() }));
+    try {
+        const numericCategoryId = Number(form.categoryId);
 
-        const variantRows = form.variants.filter((v) => v.name.trim());
-        const nullable = (v) => (v.trim() ? v.trim() : null);
-        const s = form.seo;
+        if (!form.name?.trim()) {
+            return errorMessage("Product name is required.");
+        }
 
-        const seo = {
-            metaTitle: s.metaTitle.trim(),
-            metaDescription: s.metaDescription.trim(),
-            keywords: s.keywords.map((k) => k.toLowerCase()),
-            canonicalUrl: nullable(s.canonicalUrl),
-            ogTitle: nullable(s.ogTitle),
-            ogDescription: nullable(s.ogDescription),
-            ogImage: nullable(s.ogImage),
-            twitterTitle: nullable(s.twitterTitle),
-            twitterDescription: nullable(s.twitterDescription),
-            twitterImage: nullable(s.twitterImage),
-            facebookTitle: nullable(s.facebookTitle),
-            facebookDescription: nullable(s.facebookDescription),
-            facebookImage: nullable(s.facebookImage),
-        };
+        if (!form.slug?.trim()) {
+            return errorMessage("Product slug is required.");
+        }
+
+        if (!Number.isInteger(numericCategoryId) || numericCategoryId <= 0) {
+            return errorMessage("Please select a valid category.");
+        }
+
+        const productId = getProductId(product);
+        const isEdit = Boolean(productId);
 
         const formData = new FormData();
-        formData.append("name", form.name.trim());
-        formData.append("slug", form.slug.trim());
-        formData.append("shortDes", form.shortDes.trim());
-        formData.append("description", form.description.trim());
-        formData.append("categoryId", form.categoryId);
-        formData.append("serve", form.serve.trim());
-        formData.append("status", String(form.status));
-        formData.append(
-            "flavour",
-            JSON.stringify({ name: form.flavourName.trim(), des: form.flavourDes.trim() })
-        );
-        formData.append("spirits", JSON.stringify(form.spirits));
-        formData.append("pairs", JSON.stringify(form.pairs));
-        formData.append("nutrition", JSON.stringify(clean(form.nutrition)));
-        formData.append("intgredient", form.intgredient.trim());
-        formData.append("recipe", JSON.stringify(form.recipe));
-        let makingImageIndex = 0;
-        const makingStepsPayload = form.making.steps.map((step, index) => {
-            const imageUploadIndex = step.file instanceof File ? makingImageIndex++ : null;
 
-            return {
-                step: index + 1,
-                description: step.description.trim(),
-                image: step.file ? "" : step.image,
-                imageUploadIndex,
-            };
-        });
+        formData.append("categoryId", String(numericCategoryId));
+        formData.append("name", form.name ?? "");
+        formData.append("title", form.shortDes ?? "");
+        formData.append("slug", form.slug ?? "");
+        formData.append("sku", form.sku ?? "");
+        formData.append("description", form.description ?? "");
+        formData.append("status", form.status ? "active" : "inactive");
 
-        formData.append(
-            "making",
-            JSON.stringify({
-                description: form.making.description.trim(),
-                steps: makingStepsPayload,
-            })
-        );
-        let variantImageIndex = 0;
-        let bannerImageIndex = 0;
-        let labelImageIndex = 0;
+        formData.append("weight", String(form.weight ?? ""));
+        formData.append("length", String(form.length ?? ""));
+        formData.append("breadth", String(form.breadth ?? ""));
+        formData.append("height", String(form.height ?? ""));
+        formData.append("hsnCode", form.hsnCode ?? "");
+        formData.append("taxRate", String(form.taxRate ?? ""));
+        formData.append("brandId", form.brandId ? String(form.brandId) : "");
 
-        const variantsPayload = variantRows.map((v) => ({
-            name: v.name.trim(),
-            image: v.file instanceof File ? "" : v.image,
-            imageUploadIndex: v.file instanceof File ? variantImageIndex++ : null,
-            banners: v.bannerFile instanceof File ? "" : v.banners,
-            bannerUploadIndex: v.bannerFile instanceof File ? bannerImageIndex++ : null,
-            label: v.labelFile instanceof File ? "" : v.label,
-            labelUploadIndex: v.labelFile instanceof File ? labelImageIndex++ : null,
+        formData.append("keyBenefits", JSON.stringify(form.keyBenefits ?? []));
+        formData.append("whychooseus", JSON.stringify(form.whychooseus ?? []));
+        formData.append("whoShouldUse", JSON.stringify(form.whoShouldUse ?? []));
+        formData.append("howToUse", JSON.stringify(form.howToUse ?? []));
+        formData.append("whatToAvoid", JSON.stringify(form.whatToAvoid ?? []));
+        formData.append("safetyInformation", JSON.stringify(form.safetyInformation ?? []));
+
+        formData.append("isFeatured", String(Boolean(form.isFeatured)));
+        formData.append("isTrending", String(Boolean(form.isTrending)));
+        formData.append("isPopular", String(Boolean(form.isPopular)));
+        formData.append("isTopRated", String(Boolean(form.isTopRated)));
+        formData.append("isRecent", String(Boolean(form.isRecent)));
+        formData.append("isCombo", String(Boolean(form.isCombo)));
+
+        formData.append("making", JSON.stringify({
+            description: form.making?.description ?? "",
+            steps: (form.making?.steps ?? []).map((step) => ({
+                description: step.description ?? "",
+                image: step.image instanceof File ? "" : step.image ?? ""
+            }))
         }));
 
-        formData.append("variants", JSON.stringify(variantsPayload));
-        formData.append(
-            "colors",
-            JSON.stringify(
-                form.colors
-                    .filter((color) => color.name.trim() && color.value.trim())
-                    .map((color) => ({
-                        name: color.name.trim(),
-                        hex: color.value.trim(),
-                    }))
-            )
-        );
-        formData.append(
-            "faq",
-            JSON.stringify(form.faq.filter((f) => f.question.trim() && f.answer.trim()))
-        );
-        formData.append("seo", JSON.stringify(seo));
+        formData.append("colors", JSON.stringify(
+            (form.colors ?? []).map((color) => ({
+                name: color.name ?? "",
+                hex: color.hex ?? color.value ?? ""
+            }))
+        ));
 
-        Object.entries(images).forEach(([key, file]) => {
-            if (file instanceof File) formData.append(key, file);
-        });
-        variantRows.forEach((v) => {
-            if (v.file instanceof File) formData.append("variant", v.file);
-        });
-        variantRows.forEach((v) => {
-            if (v.bannerFile instanceof File) formData.append("banners", v.bannerFile);
-        });
-        variantRows.forEach((v) => {
-            if (v.labelFile instanceof File) formData.append("label", v.labelFile);
-        });
-        form.making.steps.forEach((step) => {
-            if (step.file instanceof File) {
-                formData.append("steps", step.file);
-            }
-        });
+        formData.append("flavour", JSON.stringify({
+            name: form.flavourName ?? "",
+            des: form.flavourDes ?? ""
+        }));
 
-        try {
-            setSaving(true);
-            const response = isEdit
-                ? await updateProduct(getProductId(product), formData)
-                : await createProduct(formData);
-            const data = response?.data ?? response;
+        formData.append("serve", form.serve ?? "");
+        formData.append("spirits", JSON.stringify(form.spirits ?? []));
+        formData.append("pairs", JSON.stringify(form.pairs ?? []));
+        formData.append("nutrition", JSON.stringify(form.nutrition ?? []));
+        formData.append("faqs", JSON.stringify(form.faq ?? []));
 
-            if (data?.success === false) {
-                throw new Error(data.message || "Failed to save product");
-            }
-            await onSaved(isEdit ? "Product updated." : "Product created.");
-        } catch (err) {
-            console.error("Save product error:", err);
-            setSubmitError(errorMessage(err, "Failed to save product."));
-        } finally {
-            setSaving(false);
+        formData.append("seo", JSON.stringify({
+            metaTitle: form.seo?.metaTitle ?? "",
+            metaDescription: form.seo?.metaDescription ?? "",
+            keywords: form.seo?.keywords ?? [],
+            canonicalUrl: form.seo?.canonicalUrl ?? "",
+            ogTitle: form.seo?.ogTitle ?? "",
+            ogDescription: form.seo?.ogDescription ?? "",
+            ogImage: form.seo?.ogImage ?? "",
+            twitterTitle: form.seo?.twitterTitle ?? "",
+            twitterDescription: form.seo?.twitterDescription ?? "",
+            twitterImage: form.seo?.twitterImage ?? "",
+            facebookTitle: form.seo?.facebookTitle ?? "",
+            facebookDescription: form.seo?.facebookDescription ?? "",
+            facebookImage: form.seo?.facebookImage ?? ""
+        }));
+
+        formData.append("variants", JSON.stringify(
+            (form.variants ?? []).map((variant) => ({
+                flavour: variant.name ?? "",
+                size: variant.size ?? "",
+                price: Number(variant.price) || 0,
+                discountedPrice:
+                    variant.discountedPrice === "" ||
+                    variant.discountedPrice === null ||
+                    variant.discountedPrice === undefined
+                        ? null
+                        : Number(variant.discountedPrice),
+                stockQuantity: Number(variant.stockQuantity) || 0,
+                image: variant.image instanceof File ? "" : variant.image ?? "",
+                banners: variant.banners instanceof File ? "" : variant.banners ?? "",
+                label: variant.label instanceof File ? "" : variant.label ?? ""
+            }))
+        ));
+
+        if (isEdit) {
+            formData.append("id", String(productId));
         }
-    };
 
+        if (images.featureImage instanceof File) {
+            formData.append("featuredimg", images.featureImage);
+        }
+
+        if (Array.isArray(images.images)) {
+            images.images.forEach((file) => {
+                if (file instanceof File) {
+                    formData.append("images", file);
+                }
+            });
+        }
+
+        const response = isEdit
+            ? await updateProduct(productId, formData)
+            : await createProduct(formData);
+
+        if (response?.success) {
+            onSaved?.();
+            onClose?.();
+        } else {
+            errorMessage(response?.message || "Unable to save product.");
+        }
+    } catch (error) {
+        console.error("Product submit error:", error);
+        errorMessage(error?.response?.data?.message || error.message || "Something went wrong.");
+    }
+};
     const tabHasError = (id) => id === "basics" && (errors.name || errors.slug || errors.categoryId);
 
     return (
@@ -862,7 +944,7 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                     >
                                         <option value="">Select a category</option>
                                         {categories.map((c) => (
-                                            <option key={c._id} value={c._id}>
+                                            <option key={c.id ?? c._id} value={c.id ?? c._id}>
                                                 {c.name}
                                             </option>
                                         ))}
@@ -889,6 +971,54 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                         className={`${inputClass} resize-y`}
                                     />
                                 </Field>
+                                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                                    <Field label="Product title">
+                                        <input name="title" value={form.title} onChange={handleChange} className={inputClass} placeholder="Product title" />
+                                    </Field>
+                                    <Field label="SKU">
+                                        <input name="sku" value={form.sku} onChange={handleChange} className={inputClass} placeholder="Product SKU" />
+                                    </Field>
+                                    <Field label="Brand ID">
+                                        <input name="brandId" type="number" min="1" value={form.brandId} onChange={handleChange} className={inputClass} placeholder="Brand ID" />
+                                    </Field>
+                                    <Field label="HSN code">
+                                        <input name="hsnCode" value={form.hsnCode} onChange={handleChange} className={inputClass} placeholder="HSN code" />
+                                    </Field>
+                                    <Field label="Tax rate (%)">
+                                        <input name="taxRate" type="number" min="0" step="any" value={form.taxRate} onChange={handleChange} className={inputClass} />
+                                    </Field>
+                                    <Field label="Weight">
+                                        <input name="weight" type="number" min="0" step="any" value={form.weight} onChange={handleChange} className={inputClass} />
+                                    </Field>
+                                    <Field label="Length">
+                                        <input name="length" type="number" min="0" step="any" value={form.length} onChange={handleChange} className={inputClass} />
+                                    </Field>
+                                    <Field label="Breadth">
+                                        <input name="breadth" type="number" min="0" step="any" value={form.breadth} onChange={handleChange} className={inputClass} />
+                                    </Field>
+                                    <Field label="Height">
+                                        <input name="height" type="number" min="0" step="any" value={form.height} onChange={handleChange} className={inputClass} />
+                                    </Field>
+                                </div>
+
+                                <section className="rounded-2xl border border-slate-200 p-4">
+                                    <h3 className="mb-3 text-sm font-semibold text-slate-900">Product visibility</h3>
+                                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                        {[
+                                            ["isFeatured", "Featured"],
+                                            ["isTrending", "Trending"],
+                                            ["isPopular", "Popular"],
+                                            ["isTopRated", "Top rated"],
+                                            ["isRecent", "Recent"],
+                                            ["isCombo", "Combo"],
+                                        ].map(([key, label]) => (
+                                            <label key={key} className="flex items-center gap-2 text-sm text-slate-700">
+                                                <input type="checkbox" checked={form[key]} onChange={(e) => set(key, e.target.checked)} className="h-4 w-4 rounded accent-teal-600" />
+                                                {label}
+                                            </label>
+                                        ))}
+                                    </div>
+                                </section>
 
                                 <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
                                     <div>
@@ -911,7 +1041,8 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                         description={f.description}
                                         preview={previews[f.key]}
                                         error={imageErrors[f.key]}
-                                        changed={images[f.key] instanceof File}
+                                        changed={f.key === "images" ? images.images.length > 0 : images[f.key] instanceof File}
+                                        multiple={f.key === "images"}
                                         onFile={(file) => setImage(f.key, file)}
                                         onUndo={() => undoImage(f.key, f.existing)}
                                     />
@@ -971,6 +1102,27 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                         className={`${inputClass} resize-y`}
                                     />
                                 </Field>
+                                <div className="space-y-4 rounded-2xl border border-slate-200 p-4">
+                                    <h3 className="text-sm font-semibold text-slate-900">Product content</h3>
+                                    <Field label="Key benefits" hint="Press Enter to add">
+                                        <ChipInput values={form.keyBenefits} onChange={(value) => set("keyBenefits", value)} placeholder="Add a key benefit" />
+                                    </Field>
+                                    <Field label="Why choose us" hint="Press Enter to add">
+                                        <ChipInput values={form.whychooseus} onChange={(value) => set("whychooseus", value)} placeholder="Add a reason" />
+                                    </Field>
+                                    <Field label="Who should use" hint="Press Enter to add">
+                                        <ChipInput values={form.whoShouldUse} onChange={(value) => set("whoShouldUse", value)} placeholder="Add a user group" />
+                                    </Field>
+                                    <Field label="How to use" hint="Press Enter to add">
+                                        <ChipInput values={form.howToUse} onChange={(value) => set("howToUse", value)} placeholder="Add usage instruction" />
+                                    </Field>
+                                    <Field label="What to avoid" hint="Press Enter to add">
+                                        <ChipInput values={form.whatToAvoid} onChange={(value) => set("whatToAvoid", value)} placeholder="Add an item to avoid" />
+                                    </Field>
+                                    <Field label="Safety information" hint="Press Enter to add">
+                                        <ChipInput values={form.safetyInformation} onChange={(value) => set("safetyInformation", value)} placeholder="Add safety information" />
+                                    </Field>
+                                </div>
 
                                 <section className="space-y-3">
                                     <div>
@@ -1251,6 +1403,10 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                         disabled={form.variants.length >= MAX_VARIANTS}
                                         onAction={() => addRow("variants", {
                                             name: "",
+                                            size: "",
+                                            price: "",
+                                            discountedPrice: "",
+                                            stockQuantity: 0,
                                             image: "",
                                             file: null,
                                             preview: "",
@@ -1267,7 +1423,7 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                     ) : (
                                         <div className="space-y-2.5">
                                             {form.variants.map((v, i) => (
-                                                <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 p-2.5">
+                                                <div key={i} className="flex flex-col gap-3 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-start">
                                                     <label
                                                         title="Upload variant image"
                                                         className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 transition hover:border-teal-400"
@@ -1287,12 +1443,55 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                                                             }}
                                                         />
                                                     </label>
-                                                    <input
-                                                        value={v.name}
-                                                        onChange={(e) => updateRow("variants", i, "name", e.target.value)}
-                                                        placeholder="Variant name, e.g. 500 ml"
-                                                        className={inputClass}
-                                                    />
+                                                    <div className="min-w-0 flex-1 space-y-2">
+                                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                            <input
+                                                                value={v.name}
+                                                                onChange={(e) => updateRow("variants", i, "name", e.target.value)}
+                                                                placeholder="Variant name"
+                                                                className={inputClass}
+                                                            />
+                                                            <input
+                                                                value={v.size ?? ""}
+                                                                onChange={(e) => updateRow("variants", i, "size", e.target.value)}
+                                                                placeholder="Size, e.g. 500g / 1kg"
+                                                                aria-label={`Variant ${i + 1} size`}
+                                                                className={inputClass}
+                                                            />
+                                                        </div>
+                                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step="0.01"
+                                                                value={v.price ?? ""}
+                                                                onChange={(e) => updateRow("variants", i, "price", e.target.value)}
+                                                                placeholder="Price"
+                                                                aria-label={`Variant ${i + 1} price`}
+                                                                className={inputClass}
+                                                            />
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step="0.01"
+                                                                value={v.discountedPrice ?? ""}
+                                                                onChange={(e) => updateRow("variants", i, "discountedPrice", e.target.value)}
+                                                                placeholder="Discounted price"
+                                                                aria-label={`Variant ${i + 1} discounted price`}
+                                                                className={inputClass}
+                                                            />
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step="1"
+                                                                value={v.stockQuantity ?? ""}
+                                                                onChange={(e) => updateRow("variants", i, "stockQuantity", e.target.value)}
+                                                                placeholder="Quantity"
+                                                                aria-label={`Variant ${i + 1} stock quantity`}
+                                                                className={inputClass}
+                                                            />
+                                                        </div>
+                                                    </div>
                                                     <label
                                                         title="Upload variant banner"
                                                         className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 transition hover:border-teal-400"
