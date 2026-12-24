@@ -63,7 +63,7 @@ export const createProduct = async (formData) => {
     validateFormData(formData);
 
     const response = await axios.post(
-      `${API_URL}/api/product`,
+      `${API_URL}/api/products`,
       formData,
       {
         headers: {
@@ -98,7 +98,7 @@ export const updateProduct = async (id, formData) => {
     validateFormData(formData);
 
     const response = await axios.put(
-      `${API_URL}/api/product/${encodeURIComponent(productId)}`,
+      `${API_URL}/api/products/${encodeURIComponent(productId)}`,
       formData,
       {
         headers: {
@@ -122,7 +122,7 @@ export const updateProduct = async (id, formData) => {
 export const getProduct = async (page = 1, limit = 20) => {
   try {
     const response = await axios.get(
-      `${API_URL}/api/product/dashboard?page=${page}&limit=${limit}`,
+      `${API_URL}/api/products/dashboard/all?page=${page}&limit=${limit}`,
       {
         headers: {
           ...getAuthHeaders(),
@@ -154,7 +154,7 @@ export const deleteProduct = async (id) => {
     }
 
     const response = await axios.delete(
-      `${API_URL}/api/product/${encodeURIComponent(productId)}`,
+      `${API_URL}/api/products/${encodeURIComponent(productId)}`,
       {
         headers: {
           ...getAuthHeaders(),
@@ -177,7 +177,7 @@ export const deleteProduct = async (id) => {
 export const searchProduct = async (product, page=1, limit=20,) => {
   try {
     const response = await axios.get(
-      `${API_URL}/api/product/search?q=${encodeURIComponent(product)}&page=${page}&limit=${limit}`,
+      `${API_URL}/api/products/search?q=${encodeURIComponent(product)}&all=true&page=${page}&limit=${limit}`,
       {
         headers: {
           ...getAuthHeaders(),
@@ -201,7 +201,7 @@ export const updateProductStatus = async (productId, status) => {
 
   try {
     const response = await axios.patch(
-      `${API_URL}/api/product/status/${encodeURIComponent(productId)}`,
+      `${API_URL}/api/products/${productId}/status`,
       { status },
       {
         headers: {
@@ -225,7 +225,8 @@ export const updateProductStatus = async (productId, status) => {
 export const addReview = async (id, productReview) => {
   try {
     const response = await axios.post(
-      `${API_URL}/api/reviews/${encodeURIComponent(id)}`,
+      // `${API_URL}/api/reviews/${encodeURIComponent(id)}`,
+      `${process.env.NEXT_PUBLIC_API_BASE}/api/reviews/dashboard/add`,
       productReview,
       {
         headers: {

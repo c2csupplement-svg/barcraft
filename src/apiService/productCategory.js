@@ -1,15 +1,17 @@
 import axios from "axios";
 
 const API_URL = process.env.NEXT_PUBLIC_BASE_URL;
+const token = sessionStorage.getItem("pm_admin_token");
 
 export const ceateProductCategory = async (categoryData) => {
     try {
         const response = await axios.post(
-            `${API_URL}/api/product/category/`,
+            `${API_URL}/api/category`,
             categoryData,
             {
                 headers:{
                    "Content-Type": "multipart/form-data",
+                   Authorization: `Bearer ${token}`
                 }
             }
         );
@@ -37,11 +39,12 @@ export const ceateProductCategory = async (categoryData) => {
 export const updateProductCategory = async (id,categoryData) => {
     try {
         const response = await axios.put(
-            `${API_URL}/api/product/category/${id}`,
+            `${API_URL}/api/category/${id}`,
             categoryData,
             {
                 headers:{
                     "Content-Type": "multipart/form-data",
+                    Authorization: `Bearer ${token}`
                 }
             }
         );
@@ -69,11 +72,12 @@ export const updateProductCategory = async (id,categoryData) => {
 export const updateStatusProductCategory = async (id) => {
     try {
         const response = await axios.patch(
-            `${API_URL}/api/product/category/status/${id}`,
+            `${API_URL}/api/category/status/${id}`,
             {},
             {
                 headers:{
-                    "Content-Type":"application/json"
+                    "Content-Type":"application/json",
+                    Authorization: `Bearer ${token}`
                 }
             }
         );
@@ -101,10 +105,11 @@ export const updateStatusProductCategory = async (id) => {
 export const deleteProductCategory = async (id) => {
     try {
         const response = await axios.delete(
-            `${API_URL}/api/product/category/${id}`,
+            `${API_URL}/api/category/${id}`,
             {
                 headers:{
-                    "Content-Type":"application/json"
+                    "Content-Type":"application/json",
+                    Authorization: `Bearer ${token}`
                 }
             }
         );
@@ -132,10 +137,11 @@ export const deleteProductCategory = async (id) => {
 export const getProductCategory = async (page=1, limit=20) =>{
     try{
         const response = await axios.get(
-            `${API_URL}/api/product/category/dashboard?page=${page}&limit=${limit}`,
+            `${API_URL}/api/category/dashboard/all`,
             {
                 headers:{
-                    "Content-Type":"application/json"
+                    "Content-Type":"application/json",
+                    Authorization: `Bearer ${token}`
                 }
             }
         );

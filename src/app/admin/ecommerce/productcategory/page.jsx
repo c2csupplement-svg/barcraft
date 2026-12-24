@@ -1,1188 +1,388 @@
 "use client";
 
-import {
-  ceateProductCategory,
-  updateProductCategory,
-  updateStatusProductCategory,
-  deleteProductCategory,
-  getProductCategory,
-} from "@/apiService/productCategory.js";
+import React, { useEffect, useState } from "react";
+import { Plus, Pencil, Trash2, Image as ImageIcon, X, Loader2, FolderTree, Save, Upload, Search, Share2, Code2 } from "lucide-react";
+import { toast } from "sonner";
+import { ceateProductCategory, updateProductCategory, deleteProductCategory, getProductCategory } from "@/apiService/productCategory";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
-import { useEffect, useRef, useState } from "react";
-import {Plus, Search, Pencil, Trash2, X, RefreshCw, ChevronLeft, ChevronRight, Image as ImageIcon, Monitor,
-  Smartphone, FolderOpen, CheckCircle2, XCircle, Upload, AlertTriangle, Undo2, Link2,} from "lucide-react";
+const CARD = "summary_large_image";
+const ACCENT = "bg-teal-700 text-white hover:bg-teal-800";
+const CONTROL = "w-full rounded-xl border bg-background px-3 text-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-600/15 disabled:opacity-60";
+const STEPS = [["Basic", FolderTree], ["SEO", Search], ["Social", Share2], ["Schema", Code2]];
+const ROBOTS = ["index, follow", "index, nofollow", "noindex, follow", "noindex, nofollow"];
+const TYPES = ["CollectionPage", "ItemList", "WebPage", "Product", "BreadcrumbList", "Custom"];
 
-const initialForm = {
-  name: "",
-  slug: "",
-  shortdes: "",
-  desktopImage: null,
-  mobileImage: null,
-  status: true,
+const createSeo = () => ({
+  title: "", description: "", keywords: [], keywordsInput: "", canonical: "", author: "", robots: "index, follow",
+  facebook: { title: "", description: "", card: CARD, url: "", image_path: "" },
+  twitter: { title: "", description: "", card: CARD, redirect_url: "", image_path: "" },
+  schema: { enabled: true, type: "CollectionPage", customJson: "" },
+});
+
+const createForm = () => ({ name: "", slug: "", description: "", seo: createSeo() });
+
+const splitKeywords = (value) => (Array.isArray(value) ? value : String(value || "").split(",")).map((k) => String(k).trim()).filter(Boolean);
+
+const normalizeSeo = (raw) => {
+  let data = raw;
+  if (typeof data === "string") {
+    try { data = JSON.parse(data); } catch { data = {}; }
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) data = {};
+  const base = createSeo();
+  return {
+    ...base, ...data, keywordsInput: "", keywords: splitKeywords(data.keywords),
+    facebook: { ...base.facebook, ...data.facebook },
+    twitter: { ...base.twitter, ...data.twitter },
+    schema: { ...base.schema, ...data.schema },
+  };
 };
 
-const MAX_DESC = 160;
+const trimAll = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v || ""]));
 
-const slugify = (value) =>
-  value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-");
 
-export default function ProductCategory() {
+const errorMessage = (error, fallback) => error?.response?.data?.message || error?.response?.data?.error || error?.response?.data?.details || error?.message || fallback;
+
+function Field({ label, value, onChange, area, options, max, className = "", ...props }) {
+  const shared = { value: value || "", onChange: (e) => onChange(e.target.value), maxLength: max, ...props };
+  return (
+    <div className={`space-y-2 ${className}`}>
+      <div className="flex justify-between">
+        <Label>{label}</Label>
+        {max && <span className="text-xs text-muted-foreground">{(value || "").length}/{max}</span>}
+      </div>
+      {options ? (
+        <select {...shared} className={`${CONTROL} h-11`}>
+          {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+      ) : area ? (
+        <textarea {...shared} className={`${CONTROL} min-h-[110px] py-3`} />
+      ) : (
+        <Input {...shared} className={`${CONTROL} h-11`} />
+      )}
+    </div>
+  );
+}
+
+function Overlay({ children, z = "z-50" }) {
+  return <div className={`fixed inset-0 ${z} flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm`}>{children}</div>;
+}
+
+export default function CategoriesPage() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(createForm);
+  const [imageFile, setImageFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [step, setStep] = useState(1);
+  const [toDelete, setToDelete] = useState(null);
 
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit] = useState(20);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(initialForm);
-  const [slugTouched, setSlugTouched] = useState(false);
-
-  const [desktopPreview, setDesktopPreview] = useState("");
-  const [mobilePreview, setMobilePreview] = useState("");
-  const [existing, setExisting] = useState({ desktop: "", mobile: "" });
-
-  const [desktopError, setDesktopError] = useState("");
-  const [mobileError, setMobileError] = useState("");
-
-  const [toasts, setToasts] = useState([]);
-  const [confirmState, setConfirmState] = useState(null);
-  const toastId = useRef(0);
-
-  /* ---------- toast ---------- */
-  const notify = (message, type = "success") => {
-    const id = ++toastId.current;
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(
-      () => setToasts((prev) => prev.filter((t) => t.id !== id)),
-      3800
-    );
-  };
-
-  const errorMessage = (error, fallback) =>
-    error?.response?.data?.message || error?.message || fallback;
-
-  /* ---------- data ---------- */
-  const handleGetCategory = async () => {
+  const fetchCategories = async () => {
     try {
       setLoading(true);
-      const response = await getProductCategory(page, limit);
+      const response = await getProductCategory();
       const result = response?.data ?? response;
-
-      setCategories(Array.isArray(result?.category) ? result.category : []);
-      setTotal(Number(result?.total ?? 0));
-      setTotalPages(Math.max(1, Number(result?.totalPages ?? 1)));
+      if (result?.success === false) throw new Error(result?.message || "Failed to load categories");
+      const list = Array.isArray(result?.categories) ? result.categories : [];
+      setCategories(list.filter(Boolean).map((c) => ({ ...c, id: Number.isFinite(Number(c.id)) ? Number(c.id) : c.id, seo: normalizeSeo(c.seo) })));
     } catch (error) {
-      console.error("Error fetching categories:", error);
-      notify(errorMessage(error, "Failed to fetch categories"), "error");
+      console.error("Fetch categories failed:", error);
+      toast.error(errorMessage(error, "Failed to load categories"));
+      setCategories([]);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    handleGetCategory();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit]);
+  useEffect(() => { fetchCategories(); }, []);
 
-  useEffect(() => {
-    return () => {
-      if (desktopPreview.startsWith("blob:")) URL.revokeObjectURL(desktopPreview);
-      if (mobilePreview.startsWith("blob:")) URL.revokeObjectURL(mobilePreview);
-    };
-  }, [desktopPreview, mobilePreview]);
+  useEffect(() => () => {
+    if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
+  }, [preview]);
 
-  /* close modal with Escape + lock page scroll while open */
-  useEffect(() => {
-    if (!modalOpen) return;
-    const onKey = (e) => e.key === "Escape" && !saving && closeModal();
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modalOpen, saving]);
+  const set = (key, value) => setForm((p) => ({ ...p, [key]: value }));
+  const setSeo = (key, value) => setForm((p) => ({ ...p, seo: { ...p.seo, [key]: value } }));
+  const setNested = (group, key, value) => setForm((p) => ({ ...p, seo: { ...p.seo, [group]: { ...p.seo[group], [key]: value } } }));
 
-  const query = search.trim().toLowerCase();
-  const filteredCategories = categories.filter(
-    (c) =>
-      c.name?.toLowerCase().includes(query) ||
-      c.slug?.toLowerCase().includes(query) ||
-      c.shortdes?.toLowerCase().includes(query)
-  );
-
-  const activeCount = categories.filter((c) => c.status).length;
-  const inactiveCount = categories.length - activeCount;
-
-  /* ---------- modal ---------- */
-  const resetModalState = () => {
-    setEditingId(null);
-    setForm({ ...initialForm });
-    setSlugTouched(false);
-    setDesktopPreview("");
-    setMobilePreview("");
-    setExisting({ desktop: "", mobile: "" });
-    setDesktopError("");
-    setMobileError("");
+  const openForm = (category = null) => {
+    if (category && !category.id) return toast.error("Invalid category");
+    setEditing(category);
+    setForm(category ? { name: category.name || "", slug: category.slug || "", description: category.description || "", seo: normalizeSeo(category.seo) } : createForm());
+    setImageFile(null);
+    setPreview(category?.image || null);
+    setStep(1);
+    setFormOpen(true);
   };
 
-  const openCreateModal = () => {
-    resetModalState();
-    setModalOpen(true);
-  };
+  const closeForm = () => { if (!saving) setFormOpen(false); };
 
-  const openEditModal = (category) => {
-    resetModalState();
-    setEditingId(category._id);
-    setForm({
-      name: category.name || "",
-      slug: category.slug || "",
-      shortdes: category.shortdes || "",
-      desktopImage: null,
-      mobileImage: null,
-      status: category.status ?? true,
-    });
-    setSlugTouched(true);
-    setDesktopPreview(category.desktopImage || "");
-    setMobilePreview(category.mobileImage || "");
-    setExisting({
-      desktop: category.desktopImage || "",
-      mobile: category.mobileImage || "",
-    });
-    setModalOpen(true);
-  };
-
-  const closeModal = () => {
-    if (saving) return;
-    setModalOpen(false);
-    resetModalState();
-  };
-
-  const handleFormChange = (event) => {
-    const { name, value, type, checked } = event.target;
-
-    setForm((prev) => {
-      const updated = { ...prev, [name]: type === "checkbox" ? checked : value };
-
-      if (name === "name" && !editingId && !slugTouched) {
-        updated.slug = slugify(value);
-      }
-      return updated;
-    });
-
-    if (name === "slug") setSlugTouched(true);
-  };
-
-  /* ---------- images ---------- */
-  const processImage = (name, file) => {
-    const isDesktop = name === "desktopImage";
-    const setError = isDesktop ? setDesktopError : setMobileError;
-    const setPreview = isDesktop ? setDesktopPreview : setMobilePreview;
-
+  const pickImage = (event) => {
+    const file = event.target.files?.[0];
     if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setError(`Please select a valid ${isDesktop ? "desktop" : "mobile"} image.`);
-      return;
+    const problem = !file.type.startsWith("image/") ? "Please select a valid image" : file.size > 5 * 1024 * 1024 ? "Image must be less than 5MB" : "";
+    if (problem) {
+      event.target.value = "";
+      return toast.error(problem);
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image size must not exceed 5 MB.");
-      return;
-    }
+    setImageFile(file);
+    setPreview(URL.createObjectURL(file));
+  };
 
-    setError("");
-    const url = URL.createObjectURL(file);
-
-    setPreview((prev) => {
-      if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
-      return url;
+  const addKeyword = () => setForm((p) => {
+    const merged = [...p.seo.keywords];
+    splitKeywords(p.seo.keywordsInput).forEach((k) => {
+      if (!merged.some((m) => m.toLowerCase() === k.toLowerCase())) merged.push(k);
     });
-    setForm((prev) => ({ ...prev, [name]: file }));
-  };
+    return { ...p, seo: { ...p.seo, keywords: merged, keywordsInput: "" } };
+  });
 
-  const handleImageChange = (event) => {
-    processImage(event.target.name, event.target.files?.[0]);
-    event.target.value = "";
-  };
-
-  const undoImage = (name) => {
-    const isDesktop = name === "desktopImage";
-    const setPreview = isDesktop ? setDesktopPreview : setMobilePreview;
-
-    setPreview((prev) => {
-      if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
-      return isDesktop ? existing.desktop : existing.mobile;
-    });
-    setForm((prev) => ({ ...prev, [name]: null }));
-    (isDesktop ? setDesktopError : setMobileError)("");
-  };
-
-  /* ---------- save / status / delete ---------- */
-  const handleSave = async (event) => {
-    event.preventDefault();
-
-    if (!form.name.trim() || !form.slug.trim()) {
-      notify("Name and slug are required.", "error");
-      return;
+  const save = async () => {
+    if (saving) return;
+    const name = form.name.trim();
+    const slug = form.slug.trim();
+    if (!name) return toast.error("Category name is required");
+    if (!slug) return toast.error("Slug is required");
+    const { keywordsInput, facebook, twitter, schema, keywords, ...rest } = form.seo;
+    const basic = trimAll({ title: rest.title, description: rest.description, canonical: rest.canonical, author: rest.author });
+    const seo = {
+      ...basic,
+      keywords: splitKeywords(keywords),
+      robots: rest.robots || "index, follow",
+      facebook: { ...trimAll(facebook), card: facebook.card || CARD },
+      twitter: { ...trimAll(twitter), card: twitter.card || CARD },
+      schema: { enabled: Boolean(schema.enabled), type: schema.type || "CollectionPage", customJson: schema.customJson?.trim() || "" },
+    };
+    if (seo.schema.customJson) {
+      try { JSON.parse(seo.schema.customJson); } catch {
+        setStep(4);
+        return toast.error("Please enter valid JSON-LD JSON");
+      }
     }
-
+    const fallback = editing ? "Failed to update category" : "Failed to create category";
     try {
       setSaving(true);
-
-      const formData = new FormData();
-      formData.append("name", form.name.trim());
-      formData.append("slug", form.slug.trim());
-      formData.append("shortdes", form.shortdes.trim());
-      formData.append("status", String(form.status));
-
-      if (form.desktopImage instanceof File) {
-        formData.append("desktopImg", form.desktopImage);
-      }
-      if (form.mobileImage instanceof File) {
-        formData.append("mobileImg", form.mobileImage);
-      }
-
-      if (editingId) {
-        await updateProductCategory(editingId, formData);
-      } else {
-        await ceateProductCategory(formData);
-      }
-
-      const wasEditing = Boolean(editingId);
-      setModalOpen(false);
-      resetModalState();
-      await handleGetCategory();
-      notify(wasEditing ? "Category updated." : "Category created.");
+      const body = new FormData();
+      body.append("name", name);
+      body.append("slug", slug);
+      body.append("description", form.description.trim());
+      body.append("seo", JSON.stringify(seo));
+      if (imageFile) body.append("image", imageFile);
+      const response = editing ? await updateProductCategory(Number(editing.id), body) : await ceateProductCategory(body);
+      const result = response?.data ?? response;
+      if (result?.success === false) throw new Error(result?.message || fallback);
+      toast.success(editing ? "Category updated successfully" : "Category created successfully");
+      setFormOpen(false);
+      await fetchCategories();
     } catch (error) {
-      console.error("Save category error:", error);
-      notify(errorMessage(error, "Failed to save category."), "error");
+      console.error("Save category failed:", error);
+      toast.error(errorMessage(error, fallback));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleToggleStatus = (category) => {
-    setConfirmState({
-      title: category.status ? "Deactivate category?" : "Activate category?",
-      message: category.status
-        ? `"${category.name}" will be hidden from your store.`
-        : `"${category.name}" will become visible in your store.`,
-      confirmLabel: category.status ? "Deactivate" : "Activate",
-      tone: category.status ? "warning" : "success",
-      onConfirm: async () => {
-        await updateStatusProductCategory(category._id);
-        await handleGetCategory();
-        notify(category.status ? "Category deactivated." : "Category activated.");
-      },
-    });
-  };
-
-  const handleDelete = (category) => {
-    setConfirmState({
-      title: "Delete category?",
-      message: `"${category.name}" will be permanently removed. This can't be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
-      onConfirm: async () => {
-        await deleteProductCategory(category._id);
-        if (categories.length === 1 && page > 1) {
-          setPage((prev) => prev - 1);
-        } else {
-          await handleGetCategory();
-        }
-        notify("Category deleted.");
-      },
-    });
-  };
-
-  const runConfirm = async () => {
-    const action = confirmState?.onConfirm;
-    if (!action) return;
+  const remove = async () => {
+    if (saving) return;
+    if (!toDelete?.id) return toast.error("Invalid category");
     try {
-      setConfirmState((prev) => ({ ...prev, busy: true }));
-      await action();
-      setConfirmState(null);
+      setSaving(true);
+      const response = await deleteProductCategory(Number(toDelete.id));
+      if (response == null || response.success === false || response.data?.success === false) {
+        throw new Error(response?.message || response?.data?.message || response?.data?.error || "Failed to delete category");
+      }
+      toast.success("Category deleted successfully");
+      setToDelete(null);
+      await fetchCategories();
     } catch (error) {
-      console.error(error);
-      notify(errorMessage(error, "Something went wrong."), "error");
-      setConfirmState(null);
+      console.error("Delete category failed:", error);
+      toast.error(errorMessage(error, "Failed to delete category"));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const formatDate = (date) => {
-    if (!date) return "-";
-    const d = new Date(date);
-    if (Number.isNaN(d.getTime())) return "-";
-    return d.toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
+  const term = query.trim().toLowerCase();
+  const visible = categories.filter((c) => `${c.name} ${c.slug}`.toLowerCase().includes(term));
+  const spinner = <Loader2 size={18} className="animate-spin" />;
 
-  const pageNumbers = getPageNumbers(page, totalPages);
-
-  /* ---------- render ---------- */
   return (
-    <div className="min-h-screen bg-slate-100/70 p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        {/* Header */}
-        <header className="relative overflow-hidden rounded-3xl bg-slate-900 px-6 py-7 text-white shadow-lg sm:px-8">
-          <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-teal-400/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-indigo-400/20 blur-3xl" />
-
-          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <nav className="mb-3 flex items-center gap-2 text-sm text-slate-400">
-                <FolderOpen size={15} />
-                <span>Dashboard</span>
-                <ChevronRight size={14} />
-                <span className="text-slate-200">Product categories</span>
-              </nav>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                Product categories
-              </h1>
-              <p className="mt-1.5 max-w-md text-sm text-slate-300">
-                Organise your catalogue, upload banners for desktop and mobile,
-                and control what shoppers can see.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
-            >
-              <Plus size={18} />
-              Add category
-            </button>
+    <div className="min-h-screen bg-muted/30 p-4 md:p-8">
+      <div className="mx-auto max-w-6xl space-y-6">
+        <header className="flex flex-col gap-5 rounded-3xl bg-gradient-to-br from-teal-900 to-teal-700 p-6 text-white shadow-lg sm:flex-row sm:items-center sm:justify-between md:p-8">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Categories</h1>
+            <p className="mt-1 text-sm text-teal-100">
+              {loading ? "Loading your catalogue" : `${categories.length} ${categories.length === 1 ? "category" : "categories"} in your store`}
+            </p>
           </div>
+          <Button onClick={() => openForm()} disabled={saving} className="h-11 gap-2 rounded-xl bg-white px-5 text-teal-900 hover:bg-teal-50">
+            <Plus size={18} /> Add category
+          </Button>
         </header>
 
-        {/* Stats */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatCard
-            title="Total categories"
-            value={total}
-            icon={<FolderOpen size={22} />}
-            color="blue"
-            percent={100}
-          />
-          <StatCard
-            title="Active on this page"
-            value={activeCount}
-            icon={<CheckCircle2 size={22} />}
-            color="green"
-            percent={categories.length ? (activeCount / categories.length) * 100 : 0}
-          />
-          <StatCard
-            title="Inactive on this page"
-            value={inactiveCount}
-            icon={<XCircle size={22} />}
-            color="red"
-            percent={categories.length ? (inactiveCount / categories.length) * 100 : 0}
-          />
-        </section>
+        <div className="relative max-w-sm">
+          <Search size={16} className="absolute left-3 top-3.5 text-muted-foreground" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or slug" aria-label="Search categories" className={`${CONTROL} h-11 pl-9`} />
+        </div>
 
-        {/* List */}
-        <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                All categories
-              </h2>
-              <p className="mt-0.5 text-sm text-slate-500">
-                Showing {filteredCategories.length} of {categories.length} on
-                this page
-              </p>
-            </div>
-
-            <div className="flex gap-2">
-              <div className="relative flex-1 sm:w-72">
-                <Search
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search categories..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-500/10"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleGetCategory}
-                disabled={loading}
-                title="Refresh categories"
-                aria-label="Refresh categories"
-                className="rounded-xl border border-slate-200 p-2.5 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-              >
-                <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
-              </button>
-            </div>
+        {loading ? (
+          <div className="flex h-48 items-center justify-center gap-2 text-muted-foreground">{spinner} Loading categories...</div>
+        ) : !visible.length ? (
+          <div className="flex h-56 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed text-muted-foreground">
+            <FolderTree size={32} />
+            <p>{term ? "No category matches your search." : "No categories yet. Add your first one."}</p>
           </div>
-
-          {/* Desktop table */}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[960px] text-left">
-              <thead>
-                <tr className="bg-slate-50/80 text-xs font-semibold text-slate-500">
-                  <th className="px-5 py-3.5">Category</th>
-                  <th className="px-5 py-3.5">Slug</th>
-                  <th className="px-5 py-3.5">Desktop</th>
-                  <th className="px-5 py-3.5">Mobile</th>
-                  <th className="px-5 py-3.5">Created</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={i}>
-                      {Array.from({ length: 7 }).map((__, c) => (
-                        <td key={c} className="px-5 py-5">
-                          <div className="h-5 animate-pulse rounded-lg bg-slate-100" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                ) : filteredCategories.length === 0 ? (
-                  <tr>
-                    <td colSpan={7}>
-                      <EmptyState search={search} onAdd={openCreateModal} />
-                    </td>
-                  </tr>
-                ) : (
-                  filteredCategories.map((category) => (
-                    <tr
-                      key={category._id}
-                      className="transition-colors hover:bg-slate-50/70"
-                    >
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <Thumb src={category.desktopImage} alt={category.name} />
-                          <div className="max-w-xs">
-                            <p className="font-semibold text-slate-900">
-                              {category.name || "-"}
-                            </p>
-                            <p className="mt-0.5 truncate text-xs text-slate-500">
-                              {category.shortdes || "No description"}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700">
-                          <Link2 size={12} className="text-slate-400" />
-                          {category.slug || "-"}
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <BannerLink
-                          src={category.desktopImage}
-                          alt={`${category.name} desktop`}
-                          className="h-14 w-24"
-                        />
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <BannerLink
-                          src={category.mobileImage}
-                          alt={`${category.name} mobile`}
-                          className="h-14 w-12"
-                        />
-                      </td>
-
-                      <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
-                        {formatDate(category.createdAt)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <StatusSwitch
-                          checked={category.status}
-                          onClick={() => handleToggleStatus(category)}
-                        />
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <IconButton
-                            title="Edit category"
-                            tone="blue"
-                            onClick={() => openEditModal(category)}
-                          >
-                            <Pencil size={16} />
-                          </IconButton>
-                          <IconButton
-                            title="Delete category"
-                            tone="red"
-                            onClick={() => handleDelete(category)}
-                          >
-                            <Trash2 size={16} />
-                          </IconButton>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile cards */}
-          <div className="divide-y divide-slate-100 md:hidden">
-            {loading ? (
-              Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="p-4">
-                  <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {visible.map((c) => (
+              <article key={c.id} className="overflow-hidden rounded-2xl border bg-card transition hover:border-teal-600 hover:shadow-xl">
+                <div className="flex h-40 items-center justify-center bg-teal-600/10">
+                  {c.image ? <img src={c.image} alt={c.name || "Category"} className="h-full w-full object-cover" /> : <ImageIcon size={32} className="text-teal-700" />}
                 </div>
-              ))
-            ) : filteredCategories.length === 0 ? (
-              <EmptyState search={search} onAdd={openCreateModal} />
-            ) : (
-              filteredCategories.map((category) => (
-                <article key={category._id} className="space-y-3 p-4">
-                  <div className="flex items-start gap-3">
-                    <Thumb src={category.desktopImage} alt={category.name} />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-slate-900">
-                        {category.name || "-"}
-                      </p>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
-                        {category.shortdes || "No description"}
-                      </p>
-                    </div>
-                    <StatusSwitch
-                      checked={category.status}
-                      onClick={() => handleToggleStatus(category)}
-                    />
+                <div className="space-y-3 p-4">
+                  <div>
+                    <h2 className="truncate text-lg font-semibold">{c.name || "Unnamed category"}</h2>
+                    <p className="truncate text-sm text-muted-foreground">/{c.slug}</p>
                   </div>
-
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs text-slate-500">
-                      <span className="rounded-md bg-slate-100 px-2 py-1 font-medium text-slate-700">
-                        {category.slug || "-"}
-                      </span>
-                      <span className="ml-2">{formatDate(category.createdAt)}</span>
-                    </div>
+                  <div className="flex items-center justify-between border-t pt-3">
+                    <span className="text-xs text-muted-foreground">{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "-"}</span>
                     <div className="flex gap-2">
-                      <IconButton
-                        title="Edit category"
-                        tone="blue"
-                        onClick={() => openEditModal(category)}
-                      >
-                        <Pencil size={16} />
-                      </IconButton>
-                      <IconButton
-                        title="Delete category"
-                        tone="red"
-                        onClick={() => handleDelete(category)}
-                      >
-                        <Trash2 size={16} />
-                      </IconButton>
+                      <Button variant="outline" size="icon" className="rounded-xl" onClick={() => openForm(c)} disabled={saving} aria-label="Edit category"><Pencil size={16} /></Button>
+                      <Button variant="outline" size="icon" className="rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setToDelete(c)} disabled={saving} aria-label="Delete category"><Trash2 size={16} /></Button>
                     </div>
                   </div>
-                </article>
-              ))
-            )}
+                </div>
+              </article>
+            ))}
           </div>
+        )}
+      </div>
 
-          {/* Pagination */}
-          <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p className="text-sm text-slate-500">
-              Page <span className="font-semibold text-slate-800">{page}</span>{" "}
-              of <span className="font-semibold text-slate-800">{totalPages}</span>
-              <span className="mx-2 text-slate-300">|</span>
-              {total} total categories
-            </p>
+      {formOpen && (
+        <Overlay>
+          <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border bg-background shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4">
+              <h2 className="text-xl font-semibold">{editing ? "Edit category" : "Add category"}</h2>
+              <Button variant="ghost" size="icon" onClick={closeForm} disabled={saving} aria-label="Close"><X size={18} /></Button>
+            </div>
 
-            <div className="flex items-center gap-1.5">
-              <PageButton
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1 || loading}
-                label="Previous page"
-              >
-                <ChevronLeft size={16} />
-              </PageButton>
+            <nav className="mx-4 flex shrink-0 gap-1 overflow-x-auto rounded-2xl bg-muted p-1">
+              {STEPS.map(([label, Icon], i) => (
+                <button key={label} type="button" onClick={() => setStep(i + 1)} disabled={saving} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${step === i + 1 ? "bg-background text-teal-700 shadow" : "text-muted-foreground"}`}>
+                  <Icon size={15} /> {label}
+                </button>
+              ))}
+            </nav>
 
-              {pageNumbers.map((n, i) =>
-                n === "..." ? (
-                  <span key={`dots-${i}`} className="px-1 text-slate-400">
-                    ...
-                  </span>
-                ) : (
-                  <PageButton
-                    key={n}
-                    active={n === page}
-                    disabled={loading}
-                    onClick={() => setPage(n)}
-                    label={`Page ${n}`}
-                  >
-                    {n}
-                  </PageButton>
-                )
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
+              {step === 1 && (
+                <>
+                  <div className="grid gap-5 md:grid-cols-2">
+                    <Field label="Category name" value={form.name} onChange={(v) => setForm((p) => ({ ...p, name: v, slug: editing ? p.slug : slugify(v) }))} placeholder="e.g. Pre-Workout" disabled={saving} />
+                    <Field label="Slug (must be unique)" value={form.slug} onChange={(v) => set("slug", slugify(v))} placeholder="pre-workout" disabled={saving} />
+                  </div>
+                  <Field area label="Description" value={form.description} onChange={(v) => set("description", v)} placeholder="Describe this category" disabled={saving} />
+                  {preview ? (
+                    <div className="relative">
+                      <img src={preview} alt="Category preview" className="h-52 w-full rounded-2xl object-cover" />
+                      <button type="button" disabled={saving} onClick={() => { setImageFile(null); setPreview(null); }} aria-label="Remove image" className="absolute right-3 top-3 rounded-full bg-black/70 p-2 text-white"><X size={16} /></button>
+                    </div>
+                  ) : (
+                    <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed py-10 transition hover:border-teal-600 hover:bg-teal-600/5">
+                      <Upload size={28} className="text-teal-700" />
+                      <span className="text-sm font-medium">Upload category image</span>
+                      <span className="text-xs text-muted-foreground">PNG, JPG or WEBP, up to 5MB</span>
+                      <input type="file" accept="image/*" className="sr-only" onChange={pickImage} disabled={saving} />
+                    </label>
+                  )}
+                </>
               )}
 
-              <PageButton
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages || loading}
-                label="Next page"
-              >
-                <ChevronRight size={16} />
-              </PageButton>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Create / edit modal */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-          onMouseDown={(e) => e.target === e.currentTarget && closeModal()}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="flex max-h-[95vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
-          >
-            <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-teal-50 p-2.5 text-teal-700">
-                  {editingId ? <Pencil size={20} /> : <Plus size={20} />}
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">
-                    {editingId ? "Edit category" : "Create category"}
-                  </h2>
-                  <p className="text-sm text-slate-500">
-                    Add details and banner images for this category.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={saving}
-                onClick={closeModal}
-                aria-label="Close"
-                className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
-              <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <Field label="Category name" required>
-                    <input
-                      type="text"
-                      name="name"
-                      value={form.name}
-                      onChange={handleFormChange}
-                      placeholder="e.g. BarCraft Appletini Mixer"
-                      required
-                      autoFocus
-                      className={inputClass}
-                    />
-                  </Field>
-
-                  <Field
-                    label="Slug"
-                    required
-                    hint={!editingId && !slugTouched ? "Generated from the name" : ""}
-                  >
-                    <input
-                      type="text"
-                      name="slug"
-                      value={form.slug}
-                      onChange={handleFormChange}
-                      placeholder="barCraft-appletini-mixer"
-                      required
-                      className={inputClass}
-                    />
-                  </Field>
-                </div>
-
-                <Field
-                  label="Short description"
-                  hint={`${form.shortdes.length}/${MAX_DESC}`}
-                >
-                  <textarea
-                    name="shortdes"
-                    value={form.shortdes}
-                    onChange={handleFormChange}
-                    maxLength={MAX_DESC}
-                    placeholder="One or two lines shoppers will see under the category name"
-                    rows={3}
-                    className={`${inputClass} resize-y`}
-                  />
-                </Field>
-
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  <ImageUploadField
-                    title="Desktop image"
-                    description="Wide banner for large screens"
-                    name="desktopImage"
-                    preview={desktopPreview}
-                    error={desktopError}
-                    changed={form.desktopImage instanceof File}
-                    onChange={handleImageChange}
-                    onDropFile={(file) => processImage("desktopImage", file)}
-                    onUndo={() => undoImage("desktopImage")}
-                    icon={<Monitor size={18} />}
-                    aspect="aspect-video"
-                  />
-
-                  <ImageUploadField
-                    title="Mobile image"
-                    description="Tall image for phones"
-                    name="mobileImage"
-                    preview={mobilePreview}
-                    error={mobileError}
-                    changed={form.mobileImage instanceof File}
-                    onChange={handleImageChange}
-                    onDropFile={(file) => processImage("mobileImage", file)}
-                    onUndo={() => undoImage("mobileImage")}
-                    icon={<Smartphone size={18} />}
-                    aspect="aspect-video"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">
-                      {form.status ? "Active" : "Inactive"}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {form.status
-                        ? "Visible to shoppers."
-                        : "Hidden from shoppers until you activate it."}
-                    </p>
+              {step === 2 && (
+                <>
+                  <Field label="SEO title" max={60} value={form.seo.title} onChange={(v) => setSeo("title", v)} placeholder="Best Pre-Workout Supplements | Your Store" disabled={saving} />
+                  <Field area label="Meta description" max={160} value={form.seo.description} onChange={(v) => setSeo("description", v)} disabled={saving} />
+                  <Field label="Keywords (press Enter or comma)" value={form.seo.keywordsInput} onChange={(v) => setSeo("keywordsInput", v)} onBlur={addKeyword} onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addKeyword(); } }} disabled={saving} />
+                  <div className="flex flex-wrap gap-2">
+                    {form.seo.keywords.map((k, i) => (
+                      <span key={`${k}-${i}`} className="flex items-center gap-2 rounded-full bg-teal-600/10 px-3 py-1 text-sm">
+                        {k}
+                        <button type="button" onClick={() => setSeo("keywords", form.seo.keywords.filter((x) => x !== k))} aria-label={`Remove ${k}`}><X size={13} /></button>
+                      </span>
+                    ))}
                   </div>
-                  <StatusSwitch
-                    checked={form.status}
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, status: !prev.status }))
-                    }
-                    hideLabel
-                  />
-                </div>
-              </div>
+                  <div className="grid gap-5 md:grid-cols-2">
+                    <Field label="Canonical URL" value={form.seo.canonical} onChange={(v) => setSeo("canonical", v)} disabled={saving} />
+                    <Field label="Author" value={form.seo.author} onChange={(v) => setSeo("author", v)} disabled={saving} />
+                  </div>
+                  <Field label="Robots" options={ROBOTS} value={form.seo.robots} onChange={(v) => setSeo("robots", v)} disabled={saving} />
+                </>
+              )}
 
-              <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={closeModal}
-                  className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
+              {step === 3 && [["facebook", "Facebook", "url", "Facebook URL"], ["twitter", "Twitter / X", "redirect_url", "Redirect URL"]].map(([group, name, urlKey, urlLabel]) => (
+                <section key={group} className="grid gap-5 rounded-2xl border p-5 md:grid-cols-2">
+                  <h3 className="font-semibold md:col-span-2">{name}</h3>
+                  <Field className="md:col-span-2" label="Title" value={form.seo[group].title} onChange={(v) => setNested(group, "title", v)} disabled={saving} />
+                  <Field area className="md:col-span-2" label="Description" value={form.seo[group].description} onChange={(v) => setNested(group, "description", v)} disabled={saving} />
+                  <Field label="Card type" options={["summary", CARD]} value={form.seo[group].card} onChange={(v) => setNested(group, "card", v)} disabled={saving} />
+                  <Field label={urlLabel} value={form.seo[group][urlKey]} onChange={(v) => setNested(group, urlKey, v)} disabled={saving} />
+                  <Field className="md:col-span-2" label="Image path" value={form.seo[group].image_path} onChange={(v) => setNested(group, "image_path", v)} disabled={saving} />
+                </section>
+              ))}
 
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {saving ? (
-                    <RefreshCw size={16} className="animate-spin" />
-                  ) : (
-                    <Plus size={16} />
+              {step === 4 && (
+                <>
+                  <label className="flex items-center justify-between rounded-2xl border p-5">
+                    <span className="font-medium">Enable JSON-LD schema</span>
+                    <input type="checkbox" className="h-5 w-5 accent-teal-700" checked={Boolean(form.seo.schema.enabled)} onChange={(e) => setNested("schema", "enabled", e.target.checked)} disabled={saving} />
+                  </label>
+                  {form.seo.schema.enabled && (
+                    <>
+                      <Field label="Schema type" options={TYPES} value={form.seo.schema.type} onChange={(v) => setNested("schema", "type", v)} disabled={saving} />
+                      <Field area label="Custom JSON-LD (optional)" value={form.seo.schema.customJson} onChange={(v) => setNested("schema", "customJson", v)} placeholder={'{ "@context": "https://schema.org", "@type": "CollectionPage" }'} disabled={saving} />
+                    </>
                   )}
-                  {saving
-                    ? "Saving..."
-                    : editingId
-                      ? "Save changes"
-                      : "Create category"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Confirm dialog */}
-      {confirmState && (
-        <ConfirmDialog
-          {...confirmState}
-          onCancel={() => !confirmState.busy && setConfirmState(null)}
-          onConfirm={runConfirm}
-        />
-      )}
-
-      {/* Toasts */}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            role="status"
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg ${
-              t.type === "error"
-                ? "border-rose-200 bg-rose-50 text-rose-800"
-                : "border-emerald-200 bg-emerald-50 text-emerald-800"
-            }`}
-          >
-            {t.type === "error" ? (
-              <XCircle size={18} className="mt-0.5 shrink-0" />
-            ) : (
-              <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
-            )}
-            <p className="flex-1 font-medium">{t.message}</p>
-            <button
-              type="button"
-              aria-label="Dismiss"
-              onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-              className="opacity-60 hover:opacity-100"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-
-const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10";
-
-function getPageNumbers(current, total) {
-  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
-  const pages = new Set([1, total, current, current - 1, current + 1]);
-  const sorted = [...pages].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
-  const result = [];
-  sorted.forEach((n, i) => {
-    if (i > 0 && n - sorted[i - 1] > 1) result.push("...");
-    result.push(n);
-  });
-  return result;
-}
-
-function Field({ label, required, hint, children }) {
-  return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <label className="text-sm font-medium text-slate-700">
-          {label} {required && <span className="text-rose-500">*</span>}
-        </label>
-        {hint && <span className="text-xs text-slate-400">{hint}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function StatCard({ title, value, icon, color, percent }) {
-  const styles = {
-    blue: { icon: "bg-sky-50 text-sky-600", bar: "bg-sky-500" },
-    green: { icon: "bg-emerald-50 text-emerald-600", bar: "bg-emerald-500" },
-    red: { icon: "bg-rose-50 text-rose-600", bar: "bg-rose-500" },
-  }[color];
-
-  return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-slate-500">{title}</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-            {value}
-          </p>
-        </div>
-        <div className={`rounded-xl p-3 ${styles.icon}`}>{icon}</div>
-      </div>
-
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
-        <div
-          className={`h-full rounded-full transition-all duration-500 ${styles.bar}`}
-          style={{ width: `${Math.round(percent)}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function Thumb({ src, alt }) {
-  return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-      {src ? (
-        <img src={src} alt={alt || "Category"} className="h-full w-full object-cover" />
-      ) : (
-        <ImageIcon size={20} className="text-slate-400" />
-      )}
-    </div>
-  );
-}
-
-function BannerLink({ src, alt, className }) {
-  if (!src) return <span className="text-xs text-slate-400">No image</span>;
-  return (
-    <a
-      href={src}
-      target="_blank"
-      rel="noreferrer"
-      className={`block overflow-hidden rounded-lg border border-slate-200 bg-slate-100 transition hover:ring-2 hover:ring-teal-400 ${className}`}
-    >
-      <img src={src} alt={alt} className="h-full w-full object-cover" />
-    </a>
-  );
-}
-
-function StatusSwitch({ checked, onClick, hideLabel }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={onClick}
-      className="inline-flex items-center gap-2.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
-    >
-      <span
-        className={`relative h-6 w-11 rounded-full transition-colors ${
-          checked ? "bg-emerald-500" : "bg-slate-300"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-            checked ? "left-[22px]" : "left-0.5"
-          }`}
-        />
-      </span>
-      {!hideLabel && (
-        <span
-          className={`text-xs font-semibold ${
-            checked ? "text-emerald-700" : "text-slate-500"
-          }`}
-        >
-          {checked ? "Active" : "Inactive"}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function IconButton({ children, title, tone, onClick }) {
-  const tones = {
-    blue: "hover:border-sky-200 hover:bg-sky-50 hover:text-sky-600",
-    red: "hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600",
-  };
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      className={`rounded-lg border border-slate-200 p-2 text-slate-500 transition ${tones[tone]}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function PageButton({ children, active, disabled, onClick, label }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-current={active ? "page" : undefined}
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-        active
-          ? "border-slate-900 bg-slate-900 text-white"
-          : "border-slate-200 text-slate-600 hover:bg-slate-50"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function EmptyState({ search, onAdd }) {
-  return (
-    <div className="mx-auto flex max-w-sm flex-col items-center px-5 py-16 text-center">
-      <div className="mb-4 rounded-2xl bg-slate-100 p-4 text-slate-400">
-        <FolderOpen size={30} />
-      </div>
-      <p className="font-semibold text-slate-800">No categories found</p>
-      <p className="mt-1 text-sm text-slate-500">
-        {search
-          ? "Nothing matches that search. Try a different word."
-          : "Create your first category to start organising products."}
-      </p>
-      {!search && (
-        <button
-          type="button"
-          onClick={onAdd}
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
-        >
-          <Plus size={16} />
-          Add category
-        </button>
-      )}
-    </div>
-  );
-}
-
-function ConfirmDialog({ title, message, confirmLabel, tone, busy, onConfirm, onCancel }) {
-  const tones = {
-    danger: { icon: "bg-rose-50 text-rose-600", btn: "bg-rose-600 hover:bg-rose-700" },
-    warning: { icon: "bg-amber-50 text-amber-600", btn: "bg-amber-600 hover:bg-amber-700" },
-    success: { icon: "bg-emerald-50 text-emerald-600", btn: "bg-emerald-600 hover:bg-emerald-700" },
-  }[tone || "danger"];
-
-  return (
-    <div
-      className="fixed inset-0 z-[55] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-      onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
-    >
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-      >
-        <div className="flex gap-4">
-          <div className={`h-fit rounded-xl p-3 ${tones.icon}`}>
-            <AlertTriangle size={22} />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-900">{title}</h3>
-            <p className="mt-1 text-sm text-slate-500">{message}</p>
-          </div>
-        </div>
-
-        <div className="mt-6 flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={busy}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${tones.btn}`}
-          >
-            {busy && <RefreshCw size={15} className="animate-spin" />}
-            {confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ImageUploadField({
-  title,
-  description,
-  name,
-  preview,
-  error,
-  changed,
-  onChange,
-  onDropFile,
-  onUndo,
-  icon,
-  aspect,
-}) {
-  const [dragging, setDragging] = useState(false);
-
-  return (
-    <div className="rounded-2xl border border-slate-200 p-4">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5 text-slate-700">
-          <span className="rounded-lg bg-slate-100 p-2">{icon}</span>
-          <div>
-            <h3 className="text-sm font-semibold">{title}</h3>
-            <p className="text-xs text-slate-500">{description}</p>
-          </div>
-        </div>
-
-        {changed && (
-          <button
-            type="button"
-            onClick={onUndo}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100"
-          >
-            <Undo2 size={13} />
-            Undo
-          </button>
-        )}
-      </div>
-
-      <label
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          onDropFile(e.dataTransfer.files?.[0]);
-        }}
-        className={`group relative flex ${aspect} cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center transition ${
-          dragging
-            ? "border-teal-500 bg-teal-50"
-            : "border-slate-300 bg-slate-50 hover:border-teal-400 hover:bg-teal-50/40"
-        }`}
-      >
-        {preview ? (
-          <>
-            <img
-              src={preview}
-              alt={`${title} preview`}
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 flex items-center justify-center bg-slate-900/55 opacity-0 transition group-hover:opacity-100">
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-white">
-                <Upload size={16} />
-                Replace image
-              </span>
+                </>
+              )}
             </div>
-          </>
-        ) : (
-          <div className="px-4">
-            <Upload size={24} className="mx-auto mb-2 text-slate-400" />
-            <p className="text-sm font-semibold text-slate-700">
-              Drop an image or click to browse
-            </p>
-            <p className="mt-1 text-xs text-slate-500">PNG, JPG, WEBP up to 5 MB</p>
+
+            <div className="flex justify-between border-t px-6 py-4">
+              <Button variant="outline" className="rounded-xl" onClick={closeForm} disabled={saving}>Cancel</Button>
+              <div className="flex gap-2">
+                {step > 1 && <Button variant="outline" className="rounded-xl" onClick={() => setStep(step - 1)} disabled={saving}>Previous</Button>}
+                {step < 4 && <Button variant="outline" className="rounded-xl" onClick={() => setStep(step + 1)} disabled={saving}>Next</Button>}
+                <Button className={`gap-2 rounded-xl ${ACCENT}`} onClick={save} disabled={saving}>
+                  {saving ? spinner : <Save size={17} />}
+                  {editing ? "Update category" : "Create category"}
+                </Button>
+              </div>
+            </div>
           </div>
-        )}
+        </Overlay>
+      )}
 
-        <input
-          type="file"
-          name={name}
-          accept="image/*"
-          onChange={onChange}
-          className="sr-only"
-        />
-      </label>
-
-      {error && <p className="mt-2 text-sm text-rose-600">{error}</p>}
+      {toDelete && (
+        <Overlay z="z-[60]">
+          <div className="w-full max-w-md rounded-3xl border bg-background p-6 shadow-2xl">
+            <h2 className="text-lg font-semibold">Delete category?</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Are you sure you want to delete <strong>{toDelete.name || "this category"}</strong>?</p>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button variant="outline" className="rounded-xl" onClick={() => setToDelete(null)} disabled={saving}>Cancel</Button>
+              <Button variant="destructive" className="gap-2 rounded-xl" onClick={remove} disabled={saving}>
+                {saving ? spinner : <Trash2 size={16} />} Delete
+              </Button>
+            </div>
+          </div>
+        </Overlay>
+      )}
     </div>
   );
 }
