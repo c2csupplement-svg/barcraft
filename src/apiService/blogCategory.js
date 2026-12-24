@@ -14,7 +14,7 @@ const token = getAdminToken();
 export const getBlogCategory = async () => {
     try {
         const response = await axios.get(
-            `${API_URL}/api/blogcategory/dashboard/`,
+            `${API_URL}/api/blog-category/dashboard/all`,
             {
                 headers: {
                     "Content-Type": "application/json",
@@ -46,7 +46,7 @@ export const getBlogCategory = async () => {
 export const createBlogCategory = async (blogData) => {
     try {
 
-        const response = await axios.post(`${API_URL}/api/blogcategory/`,
+        const response = await axios.post(`${API_URL}/api/blog-categories/`,
             blogData,
             {
                 headers: {
@@ -78,7 +78,7 @@ export const createBlogCategory = async (blogData) => {
 export const updateBlogCategory = async (id, blogData) => {
     try {
 
-        const response = await axios.put(`${API_URL}/api/blogcategory/${id}`,
+        const response = await axios.put(`${API_URL}/api/blog-categories/${id}`,
             blogData,
             {
                 headers: {
@@ -109,7 +109,7 @@ export const updateBlogCategory = async (id, blogData) => {
 
 export const deleteBlogCategory = async (id) => {
     try {
-        const response = await axios.delete(`${API_URL}/api/blogcategory/${id}`,
+        const response = await axios.delete(`${API_URL}/api/blog-categories/${id}`,
             {
                 headers: {
                     "Content-Type": "application/json",

@@ -6,7 +6,7 @@ const token = sessionStorage.getItem("pm_admin_token");
 export const getBlogs = async () => {
     try {
         const response = await axios.get(
-            `${API_URL}/api/blogs/dashboard/`,
+            `${API_URL}/api/blogs/dashboard/all`,
             {
                 headers: {
                     "Content-Type": "application/json",

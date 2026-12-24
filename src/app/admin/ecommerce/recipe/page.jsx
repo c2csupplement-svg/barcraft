@@ -10,7 +10,7 @@ import {
     getRecipe,
 } from "@/apiService/recipe.js";
 
-import { getCategory } from "@/apiService/recipeSubCategory.js";
+import { getCategory } from "@/apiService/recipeParentCategory";
 
 import {
     Plus,
@@ -78,18 +78,25 @@ const dangerButton =
 const iconButton =
     "inline-flex h-8 w-8 items-center justify-center rounded-md text-stone-500 transition hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600";
 
-const getResponseData = (response) => response?.data ?? response;
+const getResponseData = (response) => response;
 
 const getCategoryList = (response) => {
-    const data = response?.data ?? response;
+    const data = response;
 
-    if (Array.isArray(data?.category)) return data.category;
-    if (Array.isArray(data?.data?.category)) return data.data.category;
+    if (Array.isArray(data?.categories)) {
+        return data.categories;
+    }
+
+    if (Array.isArray(data?.data?.categories)) {
+        return data.data.categories;
+    }
 
     return [];
 };
 
-const getRecipeId = (recipe) => recipe?._id || "";
+const getRecipeId = (recipe) => {
+    return recipe?.id ?? recipe?._id ?? "";
+};
 
 const getErrorMessage = (error, fallback) =>
     error?.response?.data?.message || error?.message || fallback;
@@ -391,15 +398,23 @@ export default function Recipe() {
             const response = await getCategory();
             const data = response?.data ?? response;
 
-            if (data?.success === false) {
-                throw new Error(data.message || "Failed to fetch categories.");
+            if (!data?.success) {
+                throw new Error(
+                    data?.message || "Failed to fetch categories."
+                );
             }
 
+            const categoryList = getCategoryList(response);
+
             setCategories(
-                getCategoryList(response).filter(
-                    (category) => category?._id && category?.status !== false
+                categoryList.filter(
+                    (category) =>
+                        category?.id !== undefined &&
+                        category?.id !== null &&
+                        String(category.status).toLowerCase() === "active"
                 )
             );
+
         } catch (error) {
             console.error("Error fetching recipe categories:", error);
             setCategories([]);
@@ -408,8 +423,6 @@ export default function Recipe() {
         }
     };
 
-    // Debounce the search text. Updating `search` and `page` together
-    // (batched) means only one request fires.
     useEffect(() => {
         const timer = setTimeout(() => {
             setSearch(searchInput.trim());
@@ -454,12 +467,16 @@ export default function Recipe() {
     ];
 
     const getRecipeCategoryName = (recipe) => {
-        if (recipe.categoryId && typeof recipe.categoryId === "object") {
+        if (
+            recipe.categoryId &&
+            typeof recipe.categoryId === "object"
+        ) {
             return recipe.categoryId.name || "Uncategorized";
         }
 
         const match = categories.find(
-            (category) => String(category._id) === String(recipe.categoryId || "")
+            (category) =>
+                String(category.id) === String(recipe.categoryId)
         );
 
         return match?.name || "Uncategorized";
@@ -547,47 +564,55 @@ export default function Recipe() {
     };
 
     const openEditModal = (recipe) => {
-        const seo = recipe.seo || {};
+    const recipeId = getRecipeId(recipe);
 
-        const selectedCategoryId =
-            recipe.categoryId && typeof recipe.categoryId === "object"
-                ? recipe.categoryId._id || recipe.categoryId.id || ""
-                : recipe.categoryId || "";
+    if (!recipeId) {
+        notify("Recipe ID is missing.", "error");
+        return;
+    }
 
-        setEditingRecipe(recipe);
-        setForm({
-            name: recipe.name || "",
-            slug: recipe.slug || "",
-            categoryId: String(selectedCategoryId),
-            ingredient:
-                Array.isArray(recipe.ingredient) && recipe.ingredient.length
-                    ? [...recipe.ingredient]
-                    : [""],
-            makingstep:
-                Array.isArray(recipe.makingstep) && recipe.makingstep.length
-                    ? [...recipe.makingstep]
-                    : [""],
-            status: recipe.status ?? true,
-            seo: {
-                title: seo.title || "",
-                description: seo.description || "",
-                keywords: Array.isArray(seo.keywords)
-                    ? seo.keywords.join(", ")
-                    : seo.keywords || "",
-                canonicalUrl: seo.canonicalUrl || "",
-                ogTitle: seo.ogTitle || "",
-                ogDescription: seo.ogDescription || "",
-                ogImage: seo.ogImage || "",
-            },
-        });
-        resetImage();
-        setImagePreview(recipe.image || "");
-        setFormTab("basics");
-        setFormError("");
-        setModalOpen(true);
+    const seo = recipe.seo || {};
 
-        if (categories.length === 0) fetchCategories();
-    };
+    const selectedCategoryId =
+        typeof recipe.categoryId === "object"
+            ? recipe.categoryId?.id ?? recipe.categoryId?._id ?? ""
+            : recipe.categoryId ?? "";
+
+    setEditingRecipe({
+        ...recipe,
+        id: recipeId,
+    });
+
+    setForm({
+        name: recipe.name || "",
+        slug: recipe.slug || "",
+        categoryId: String(selectedCategoryId),
+        ingredient: Array.isArray(recipe.ingredient) && recipe.ingredient.length
+            ? [...recipe.ingredient]
+            : [""],
+        makingstep: Array.isArray(recipe.makingstep) && recipe.makingstep.length
+            ? [...recipe.makingstep]
+            : [""],
+        status: recipe.status ?? true,
+        seo: {
+            title: seo.title || "",
+            description: seo.description || "",
+            keywords: Array.isArray(seo.keywords)
+                ? seo.keywords.join(", ")
+                : seo.keywords || "",
+            canonicalUrl: seo.canonicalUrl || "",
+            ogTitle: seo.ogTitle || "",
+            ogDescription: seo.ogDescription || "",
+            ogImage: seo.ogImage || "",
+        },
+    });
+
+    resetImage();
+    setImagePreview(recipe.image || "");
+    setFormTab("basics");
+    setFormError("");
+    setModalOpen(true);
+};
 
     const closeModal = () => {
         setModalOpen(false);
@@ -856,7 +881,7 @@ export default function Recipe() {
                                     <th className="px-5 py-3 font-medium">Category</th>
                                     <th className="px-5 py-3 font-medium">Contents</th>
                                     <th className="px-5 py-3 font-medium">Created</th>
-                                    <th className="px-5 py-3 font-medium">Status</th>
+                                    {/* <th className="px-5 py-3 font-medium">Status</th> */}
                                     <th className="px-5 py-3 text-right font-medium">Actions</th>
                                 </tr>
                             </thead>
@@ -955,7 +980,7 @@ export default function Recipe() {
                                                     {formatDate(recipe.createdAt)}
                                                 </td>
 
-                                                <td className="px-5 py-3.5">
+                                                {/* <td className="px-5 py-3.5">
                                                     <div className="flex items-center gap-2.5">
                                                         <Switch
                                                             checked={isActive}
@@ -970,7 +995,7 @@ export default function Recipe() {
                                                             {isActive ? "Active" : "Inactive"}
                                                         </span>
                                                     </div>
-                                                </td>
+                                                </td> */}
 
                                                 <td className="px-5 py-3.5">
                                                     <div className="flex justify-end gap-1">
@@ -1125,18 +1150,23 @@ export default function Recipe() {
                                 <Field label="Recipe category *">
                                     <select
                                         value={form.categoryId}
-                                        onChange={(event) => updateField("categoryId", event.target.value)}
+                                        onChange={(event) =>
+                                            updateField("categoryId", event.target.value)
+                                        }
                                         disabled={categoriesLoading}
                                         className={inputClass}
                                     >
                                         <option value="">
                                             {categoriesLoading
-                                                ? "Loading categories…"
+                                                ? "Loading categories..."
                                                 : "Select recipe category"}
                                         </option>
 
                                         {categories.map((category) => (
-                                            <option key={category._id} value={category._id}>
+                                            <option
+                                                key={category.id}
+                                                value={category.id}
+                                            >
                                                 {category.name}
                                             </option>
                                         ))}
@@ -1145,6 +1175,7 @@ export default function Recipe() {
                                     {!categoriesLoading && categories.length === 0 && (
                                         <p className="mt-1.5 text-xs text-red-600">
                                             No active categories found.
+
                                             <button
                                                 type="button"
                                                 onClick={fetchCategories}

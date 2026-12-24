@@ -399,7 +399,7 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         isTopRated: Boolean(product?.isTopRated),
         isRecent: Boolean(product?.isRecent),
         isCombo: Boolean(product?.isCombo),
-        status: product ? product.status === "active" : true,
+        status: String(product?.status || "active").toLowerCase() === "active",
         seo: {
             metaTitle: seoData.metaTitle || "",
             metaDescription: seoData.metaDescription || "",
@@ -707,149 +707,159 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
     };
 
     const handleSubmit = async (e) => {
-    e.preventDefault();
+        e.preventDefault();
 
-    try {
-        const numericCategoryId = Number(form.categoryId);
+        try {
+            const numericCategoryId = Number(form.categoryId);
 
-        if (!form.name?.trim()) {
-            return errorMessage("Product name is required.");
+            if (!form.name?.trim()) {
+                return errorMessage("Product name is required.");
+            }
+
+            if (!form.slug?.trim()) {
+                return errorMessage("Product slug is required.");
+            }
+
+            if (!Number.isInteger(numericCategoryId) || numericCategoryId <= 0) {
+                return errorMessage("Please select a valid category.");
+            }
+
+            const productId = getProductId(product);
+            const isEdit = Boolean(productId);
+
+            const formData = new FormData();
+
+            formData.append("categoryId", String(numericCategoryId));
+            formData.append("name", form.name ?? "");
+            formData.append("title", form.shortDes ?? "");
+            formData.append("slug", form.slug ?? "");
+            formData.append("sku", form.sku ?? "");
+            formData.append("description", form.description ?? "");
+            const productStatus = form.status === true ? "active" : "inactive";
+
+            formData.set("status", productStatus);
+
+            formData.append("weight", String(form.weight ?? ""));
+            formData.append("length", String(form.length ?? ""));
+            formData.append("breadth", String(form.breadth ?? ""));
+            formData.append("height", String(form.height ?? ""));
+            formData.append("hsnCode", form.hsnCode ?? "");
+            formData.append("taxRate", String(form.taxRate ?? ""));
+            formData.append("brandId", form.brandId ? String(form.brandId) : "");
+
+            formData.append("keyBenefits", JSON.stringify(form.keyBenefits ?? []));
+            formData.append("whychooseus", JSON.stringify(form.whychooseus ?? []));
+            formData.append("whoShouldUse", JSON.stringify(form.whoShouldUse ?? []));
+            formData.append("howToUse", JSON.stringify(form.howToUse ?? []));
+            formData.append("whatToAvoid", JSON.stringify(form.whatToAvoid ?? []));
+            formData.append("safetyInformation", JSON.stringify(form.safetyInformation ?? []));
+
+            formData.append("isFeatured", String(Boolean(form.isFeatured)));
+            formData.append("isTrending", String(Boolean(form.isTrending)));
+            formData.append("isPopular", String(Boolean(form.isPopular)));
+            formData.append("isTopRated", String(Boolean(form.isTopRated)));
+            formData.append("isRecent", String(Boolean(form.isRecent)));
+            formData.append("isCombo", String(Boolean(form.isCombo)));
+
+            formData.append("making", JSON.stringify({
+                description: form.making?.description ?? "",
+                steps: (form.making?.steps ?? []).map((step) => ({
+                    description: step.description ?? "",
+                    image: step.image instanceof File ? "" : step.image ?? ""
+                }))
+            }));
+
+            formData.append("colors", JSON.stringify(
+                (form.colors ?? []).map((color) => ({
+                    name: color.name ?? "",
+                    hex: color.hex ?? color.value ?? ""
+                }))
+            ));
+
+            formData.append("flavour", JSON.stringify({
+                name: form.flavourName ?? "",
+                des: form.flavourDes ?? ""
+            }));
+
+            formData.append("serve", form.serve ?? "");
+            formData.append("spirits", JSON.stringify(form.spirits ?? []));
+            formData.append("pairs", JSON.stringify(form.pairs ?? []));
+            formData.append("nutrition", JSON.stringify(form.nutrition ?? []));
+            formData.append("faqs", JSON.stringify(form.faq ?? []));
+
+            formData.append("seo", JSON.stringify({
+                metaTitle: form.seo?.metaTitle ?? "",
+                metaDescription: form.seo?.metaDescription ?? "",
+                keywords: form.seo?.keywords ?? [],
+                canonicalUrl: form.seo?.canonicalUrl ?? "",
+                ogTitle: form.seo?.ogTitle ?? "",
+                ogDescription: form.seo?.ogDescription ?? "",
+                ogImage: form.seo?.ogImage ?? "",
+                twitterTitle: form.seo?.twitterTitle ?? "",
+                twitterDescription: form.seo?.twitterDescription ?? "",
+                twitterImage: form.seo?.twitterImage ?? "",
+                facebookTitle: form.seo?.facebookTitle ?? "",
+                facebookDescription: form.seo?.facebookDescription ?? "",
+                facebookImage: form.seo?.facebookImage ?? ""
+            }));
+
+            formData.append("variants", JSON.stringify(
+                (form.variants ?? []).map((variant) => ({
+                    flavour: variant.name ?? "",
+                    size: variant.size ?? "",
+                    price: Number(variant.price) || 0,
+                    discountedPrice:
+                        variant.discountedPrice === "" ||
+                            variant.discountedPrice === null ||
+                            variant.discountedPrice === undefined
+                            ? null
+                            : Number(variant.discountedPrice),
+                    stockQuantity: Number(variant.stockQuantity) || 0,
+                    image: variant.image instanceof File ? "" : variant.image ?? "",
+                    banners: variant.banners instanceof File ? "" : variant.banners ?? "",
+                    label: variant.label instanceof File ? "" : variant.label ?? ""
+                }))
+            ));
+
+            if (isEdit) {
+                formData.append("id", String(productId));
+            }
+
+            if (images.featureImage instanceof File) {
+                formData.append("featuredimg", images.featureImage);
+            }
+
+            if (Array.isArray(images.images)) {
+                images.images.forEach((file) => {
+                    if (file instanceof File) {
+                        formData.append("images", file);
+                    }
+                });
+            }
+
+            const response = isEdit
+                ? await updateProduct(productId, formData)
+                : await createProduct(formData);
+
+            if (response?.success) {
+                onSaved?.();
+                onClose?.();
+            } else {
+                setSubmitError(response?.message || "Unable to save product.");
+            }
+        } catch (error) {
+            console.error("Product submit error:", error);
+
+            const message =
+                error?.response?.data?.message ||
+                error?.message ||
+                "Something went wrong.";
+
+            setSubmitError(message);
+        } finally {
+            setSaving(false);
         }
-
-        if (!form.slug?.trim()) {
-            return errorMessage("Product slug is required.");
-        }
-
-        if (!Number.isInteger(numericCategoryId) || numericCategoryId <= 0) {
-            return errorMessage("Please select a valid category.");
-        }
-
-        const productId = getProductId(product);
-        const isEdit = Boolean(productId);
-
-        const formData = new FormData();
-
-        formData.append("categoryId", String(numericCategoryId));
-        formData.append("name", form.name ?? "");
-        formData.append("title", form.shortDes ?? "");
-        formData.append("slug", form.slug ?? "");
-        formData.append("sku", form.sku ?? "");
-        formData.append("description", form.description ?? "");
-        formData.append("status", form.status ? "active" : "inactive");
-
-        formData.append("weight", String(form.weight ?? ""));
-        formData.append("length", String(form.length ?? ""));
-        formData.append("breadth", String(form.breadth ?? ""));
-        formData.append("height", String(form.height ?? ""));
-        formData.append("hsnCode", form.hsnCode ?? "");
-        formData.append("taxRate", String(form.taxRate ?? ""));
-        formData.append("brandId", form.brandId ? String(form.brandId) : "");
-
-        formData.append("keyBenefits", JSON.stringify(form.keyBenefits ?? []));
-        formData.append("whychooseus", JSON.stringify(form.whychooseus ?? []));
-        formData.append("whoShouldUse", JSON.stringify(form.whoShouldUse ?? []));
-        formData.append("howToUse", JSON.stringify(form.howToUse ?? []));
-        formData.append("whatToAvoid", JSON.stringify(form.whatToAvoid ?? []));
-        formData.append("safetyInformation", JSON.stringify(form.safetyInformation ?? []));
-
-        formData.append("isFeatured", String(Boolean(form.isFeatured)));
-        formData.append("isTrending", String(Boolean(form.isTrending)));
-        formData.append("isPopular", String(Boolean(form.isPopular)));
-        formData.append("isTopRated", String(Boolean(form.isTopRated)));
-        formData.append("isRecent", String(Boolean(form.isRecent)));
-        formData.append("isCombo", String(Boolean(form.isCombo)));
-
-        formData.append("making", JSON.stringify({
-            description: form.making?.description ?? "",
-            steps: (form.making?.steps ?? []).map((step) => ({
-                description: step.description ?? "",
-                image: step.image instanceof File ? "" : step.image ?? ""
-            }))
-        }));
-
-        formData.append("colors", JSON.stringify(
-            (form.colors ?? []).map((color) => ({
-                name: color.name ?? "",
-                hex: color.hex ?? color.value ?? ""
-            }))
-        ));
-
-        formData.append("flavour", JSON.stringify({
-            name: form.flavourName ?? "",
-            des: form.flavourDes ?? ""
-        }));
-
-        formData.append("serve", form.serve ?? "");
-        formData.append("spirits", JSON.stringify(form.spirits ?? []));
-        formData.append("pairs", JSON.stringify(form.pairs ?? []));
-        formData.append("nutrition", JSON.stringify(form.nutrition ?? []));
-        formData.append("faqs", JSON.stringify(form.faq ?? []));
-
-        formData.append("seo", JSON.stringify({
-            metaTitle: form.seo?.metaTitle ?? "",
-            metaDescription: form.seo?.metaDescription ?? "",
-            keywords: form.seo?.keywords ?? [],
-            canonicalUrl: form.seo?.canonicalUrl ?? "",
-            ogTitle: form.seo?.ogTitle ?? "",
-            ogDescription: form.seo?.ogDescription ?? "",
-            ogImage: form.seo?.ogImage ?? "",
-            twitterTitle: form.seo?.twitterTitle ?? "",
-            twitterDescription: form.seo?.twitterDescription ?? "",
-            twitterImage: form.seo?.twitterImage ?? "",
-            facebookTitle: form.seo?.facebookTitle ?? "",
-            facebookDescription: form.seo?.facebookDescription ?? "",
-            facebookImage: form.seo?.facebookImage ?? ""
-        }));
-
-        formData.append("variants", JSON.stringify(
-            (form.variants ?? []).map((variant) => ({
-                flavour: variant.name ?? "",
-                size: variant.size ?? "",
-                price: Number(variant.price) || 0,
-                discountedPrice:
-                    variant.discountedPrice === "" ||
-                    variant.discountedPrice === null ||
-                    variant.discountedPrice === undefined
-                        ? null
-                        : Number(variant.discountedPrice),
-                stockQuantity: Number(variant.stockQuantity) || 0,
-                image: variant.image instanceof File ? "" : variant.image ?? "",
-                banners: variant.banners instanceof File ? "" : variant.banners ?? "",
-                label: variant.label instanceof File ? "" : variant.label ?? ""
-            }))
-        ));
-
-        if (isEdit) {
-            formData.append("id", String(productId));
-        }
-
-        if (images.featureImage instanceof File) {
-            formData.append("featuredimg", images.featureImage);
-        }
-
-        if (Array.isArray(images.images)) {
-            images.images.forEach((file) => {
-                if (file instanceof File) {
-                    formData.append("images", file);
-                }
-            });
-        }
-
-        const response = isEdit
-            ? await updateProduct(productId, formData)
-            : await createProduct(formData);
-
-        if (response?.success) {
-            onSaved?.();
-            onClose?.();
-        } else {
-            errorMessage(response?.message || "Unable to save product.");
-        }
-    } catch (error) {
-        console.error("Product submit error:", error);
-        errorMessage(error?.response?.data?.message || error.message || "Something went wrong.");
-    }
-};
+    };
     const tabHasError = (id) => id === "basics" && (errors.name || errors.slug || errors.categoryId);
 
     return (

@@ -29,6 +29,11 @@ const navGroups = [
     label: "Catalog",
     items: [
       {
+        label: "Dashboard",
+        href: "/admin/ecommerce/dashboard",
+        icon: LayoutDashboard,
+      },
+      {
         label: "Products",
         href: "/admin/ecommerce/products",
         icon: Package,
@@ -38,37 +43,56 @@ const navGroups = [
         href: "/admin/ecommerce/productcategory",
         icon: Package,
       },
-      {
-        label: "Faq",
-        href: "/admin/ecommerce/faq",
-        icon: LayoutGrid,
-      },
+      // {
+      //   label: "Faq",
+      //   href: "/admin/ecommerce/faq",
+      //   icon: LayoutGrid,
+      // },
       {
         label: "Banners",
         href: "/admin/ecommerce/banners",
         icon: ImageIcon,
       },
-      ,
+      // {
+      //   label: "Customer",
+      //   href: "/admin/ecommerce/contact",
+      //   icon: PhoneCall,
+      // },
       {
-        label: "Customer",
-        href: "/admin/ecommerce/contact",
-        icon: PhoneCall,
+        label: "Orders",
+        href: "/admin/ecommerce/orders",
+        icon: Box,
       },
       {
-        label: "Instagram Post",
-        href: "/admin/ecommerce/instagrampost",
-        icon: Tags,
+        label: "Incomplete Orders",
+        href: "/admin/ecommerce/incomplete-orders",
+        icon: ShoppingCart,
       },
+      {
+        label: "Customers",
+        href: "/admin/ecommerce/customers",
+        icon: User,
+      },
+      // {
+      //   label: "Coupons",
+      //   href: "/admin/ecommerce/coupons",
+      //   icon: Ticket,
+      // },
+      // {
+      //   label: "Instagram Post",
+      //   href: "/admin/ecommerce/instagrampost",
+      //   icon: Tags,
+      // },
       {
         label: "Blogs",
         href: "/admin/ecommerce/blogs",
         icon: BookOpen,
       },
-      {
-        label: "Blog Category",
-        href: "/admin/ecommerce/category",
-        icon: LayoutGrid,
-      },
+      // {
+      //   label: "Blog Category",
+      //   href: "/admin/ecommerce/category",
+      //   icon: LayoutGrid,
+      // },
       {
         label: "Review",
         href: "/admin/ecommerce/review",
@@ -89,6 +113,11 @@ const navGroups = [
         href: "/admin/ecommerce/recipe",
         icon: Utensils,
       },
+      // {
+      //   label: "Offers",
+      //   href: "/admin/ecommerce/offers",
+      //   icon: SlidersHorizontal,
+      // }
     ],
   },
 ];
@@ -126,7 +155,7 @@ export default function Sidebar({ open, onClose }) {
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5">
           <Link
-            href="/admin/ecommerce/products"
+            href="/admin/ecommerce/dashboard"
             onClick={handleNavigation}
             className="flex items-center justify-center w-full"
           >

@@ -2,12 +2,27 @@ import axios from "axios";
 
 const API_URL = process.env.NEXT_PUBLIC_BASE_URL;
 
+function getAuthHeaders() {
+    const token =
+        typeof window !== "undefined"
+            ? sessionStorage.getItem("pm_admin_token")
+            : null;
+
+    return token
+        ? { Authorization: `Bearer ${token}` }
+        : {};
+}
+
 export const createParent = async (categoryData) => {
     try{
-        const response = await axios.post(`${API_URL}/api/recipe/category/parent`,
+
+        const response = await axios.post(`${API_URL}/api/recipe-categories`,
             categoryData,
             {
-                headers:"application/json"
+                headers: {
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 
@@ -33,10 +48,13 @@ export const createParent = async (categoryData) => {
 export const updateParentCategory = async (id,categoryData) => {
 
     try{
-        const response = await axios.put(`${API_URL}/api/recipe/category/parent/${id}`,
+        const response = await axios.put(`${API_URL}/api/recipe-categories/${id}`,
             categoryData,
             {
-                headers:"application/json"
+                headers: {
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 
@@ -62,10 +80,13 @@ export const updateParentCategory = async (id,categoryData) => {
 
 export const updateParentCategoryStatus = async (id) => {
     try{
-        const response = await axios.patch(`${API_URL}/api/recipe/category/parent/status/${id}`,
+        const response = await axios.patch(`${API_URL}/api/recipe-categories/status/${id}`,
             {},
             {
-                headers:"application/json"
+                headers: {
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 
@@ -91,9 +112,12 @@ export const updateParentCategoryStatus = async (id) => {
 
 export const deleteParentCategory = async (id) => {
     try{
-        const response = await axios.delete(`${API_URL}/api/recipe/category/parent/${id}`,
+        const response = await axios.delete(`${API_URL}/api/recipe-categories/${id}`,
             {
-                headers:"application/json"
+                headers: {
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 
@@ -119,9 +143,12 @@ export const deleteParentCategory = async (id) => {
 
 export const getCategory = async (page=1, limit=20) => {
     try{
-        const response = await axios.get(`${API_URL}/api/recipe/category/parent/dashboard?page=${page}&limit=${limit}`,
+        const response = await axios.get(`${API_URL}/api/recipe-categories/dashboard/all?page=${page}&limit=${limit}`,
             {
-                headers:"application/json"
+                headers: {
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 
