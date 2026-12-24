@@ -5,12 +5,7 @@ import Image from "next/image";
 import { Star, Upload, X, Search, Loader2 } from "lucide-react";
 import { searchProduct, addReview } from "@/apiService/productApi";
 
-export default function ReviewUpdatePage({
-  review = null,
-  productReview = null,
-}) {
-  const currentReview = productReview || review;
-
+export default function ReviewAddPage() {
   const [productQuery, setProductQuery] = useState("");
   const [products, setProducts] = useState([]);
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -25,25 +20,6 @@ export default function ReviewUpdatePage({
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (!currentReview) return;
-
-    setRating(currentReview?.rating || 5);
-    setName(currentReview?.name || "");
-    setDes(currentReview?.des || "");
-
-    if (currentReview?.productId) {
-      setSelectedProduct(
-        typeof currentReview.productId === "object"
-          ? currentReview.productId
-          : {
-              _id: currentReview.productId,
-              name: currentReview.productName || "Selected Product",
-            }
-      );
-    }
-  }, [currentReview]);
-
-  useEffect(() => {
     const timer = setTimeout(async () => {
       if (!productQuery.trim()) {
         setProducts([]);
@@ -52,7 +28,6 @@ export default function ReviewUpdatePage({
 
       try {
         setLoadingProducts(true);
-
         const response = await searchProduct(productQuery);
 
         const data =
@@ -63,7 +38,6 @@ export default function ReviewUpdatePage({
 
         setProducts(Array.isArray(data) ? data : []);
       } catch (error) {
-        console.error("Product search error:", error);
         setProducts([]);
       } finally {
         setLoadingProducts(false);
@@ -82,15 +56,13 @@ export default function ReviewUpdatePage({
     }));
 
     setImages((prev) => [...prev, ...previews]);
-
-    event.target.value = "";
   };
 
   const removeImage = (index) => {
     setImages((prev) => {
       const image = prev[index];
 
-      if (image?.url?.startsWith("blob:")) {
+      if (image?.url) {
         URL.revokeObjectURL(image.url);
       }
 
@@ -101,14 +73,8 @@ export default function ReviewUpdatePage({
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    const productId =
-      selectedProduct?._id ||
-      currentReview?.productId?._id ||
-      currentReview?.productId ||
-      null;
-
-    if (!productId) {
-      setMessage("Product ID is missing.");
+    if (!selectedProduct?.id) {
+      setMessage("Please select a product.");
       return;
     }
 
@@ -126,40 +92,37 @@ export default function ReviewUpdatePage({
       setSubmitting(true);
       setMessage("");
 
-      const productReview = new FormData();
+      const formData = new FormData();
 
-      productReview.append("productId", String(productId));
-      productReview.append("rating", String(rating));
-      productReview.append("name", name.trim());
-      productReview.append("des", des.trim());
+      formData.append("productId", String(selectedProduct.id));
+      formData.append("rating", String(rating));
+      formData.append("name", name.trim());
+      formData.append("des", des.trim());
 
       images.forEach((image) => {
-        if (image?.file instanceof File) {
-          productReview.append("images", image.file);
-        }
+        formData.append("images", image.file);
       });
 
+      const response = await addReview(formData);
 
-
-      const response = await addReview(
-        productId,
-        productReview
-      );
-
-      if (response?.success) {
-        setMessage("Review updated successfully.");
-      } else {
-        setMessage(
-          response?.message || "Failed to update review."
-        );
+      if(response.success){
+        setMessage("Review added successfully.");
+      setProductQuery("");
+      setSelectedProduct(null);
+      setProducts([]);
+      setRating(5);
+      setName("");
+      setDes("");
+      setImages([]);
       }
-    } catch (error) {
-      console.error("Update review error:", error);
 
+      setMessage("Failed to added successfully.");
+      
+    } catch (error) {
       setMessage(
         error?.response?.data?.message ||
           error?.message ||
-          "Failed to update review."
+          "Failed to add review."
       );
     } finally {
       setSubmitting(false);
@@ -173,13 +136,12 @@ export default function ReviewUpdatePage({
           <p className="mb-2 text-sm font-medium text-primary">
             Customer Reviews
           </p>
-
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Update Product Review
+            Add Product Review
           </h1>
-
           <p className="mt-2 text-sm text-muted-foreground">
-            Update the customer review and product information.
+            Share your experience and help other customers make better
+            decisions.
           </p>
         </div>
 
@@ -196,13 +158,11 @@ export default function ReviewUpdatePage({
               {selectedProduct ? (
                 <div className="flex items-center justify-between rounded-2xl border border-border bg-background p-4">
                   <div className="flex min-w-0 items-center gap-4">
-                    {selectedProduct?.featureImage && (
+                    {selectedProduct?.image && (
                       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-border">
                         <Image
-                          src={selectedProduct.featureImage}
-                          alt={
-                            selectedProduct.name || "Product"
-                          }
+                          src={selectedProduct.image}
+                          alt={selectedProduct.name || "Product"}
                           fill
                           className="object-cover"
                         />
@@ -215,10 +175,9 @@ export default function ReviewUpdatePage({
                           selectedProduct.title ||
                           "Selected Product"}
                       </p>
-
-                      {selectedProduct._id && (
+                      {selectedProduct.id && (
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Product ID: {selectedProduct._id}
+                          Product ID: {selectedProduct.id}
                         </p>
                       )}
                     </div>
@@ -245,9 +204,7 @@ export default function ReviewUpdatePage({
                   <input
                     type="text"
                     value={productQuery}
-                    onChange={(e) =>
-                      setProductQuery(e.target.value)
-                    }
+                    onChange={(e) => setProductQuery(e.target.value)}
                     placeholder="Search product..."
                     className="h-12 w-full rounded-2xl border border-border bg-background pl-11 pr-12 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
                   />
@@ -264,7 +221,7 @@ export default function ReviewUpdatePage({
                       {products.map((product) => (
                         <button
                           type="button"
-                          key={product._id}
+                          key={product.id}
                           onClick={() => {
                             setSelectedProduct(product);
                             setProductQuery("");
@@ -272,13 +229,11 @@ export default function ReviewUpdatePage({
                           }}
                           className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition hover:bg-muted"
                         >
-                          {product.featureImage && (
+                          {product.image && (
                             <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-border">
                               <Image
-                                src={product.featureImage}
-                                alt={
-                                  product.name || "Product"
-                                }
+                                src={product.image}
+                                alt={product.name || "Product"}
                                 fill
                                 className="object-cover"
                               />
@@ -292,9 +247,9 @@ export default function ReviewUpdatePage({
                                 "Unnamed Product"}
                             </p>
 
-                            {product._id && (
+                            {product.id && (
                               <p className="text-xs text-muted-foreground">
-                                ID: {product._id}
+                                ID: {product.id}
                               </p>
                             )}
                           </div>
@@ -303,13 +258,11 @@ export default function ReviewUpdatePage({
                     </div>
                   )}
 
-                  {productQuery &&
-                    !loadingProducts &&
-                    products.length === 0 && (
-                      <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-20 rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground shadow-xl">
-                        No products found
-                      </div>
-                    )}
+                  {productQuery && !loadingProducts && products.length === 0 && (
+                    <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-20 rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground shadow-xl">
+                      No products found
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -379,7 +332,7 @@ export default function ReviewUpdatePage({
 
             <div>
               <label className="mb-2 block text-sm font-semibold">
-                Add Photos
+                Photos
               </label>
 
               <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-background px-5 py-6 text-center transition hover:border-primary hover:bg-primary/[0.03]">
@@ -422,7 +375,7 @@ export default function ReviewUpdatePage({
                       <button
                         type="button"
                         onClick={() => removeImage(index)}
-                        className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-black"
+                        className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white opacity-100 transition hover:bg-black"
                       >
                         <X size={16} />
                       </button>
@@ -435,9 +388,7 @@ export default function ReviewUpdatePage({
             {message && (
               <div
                 className={`rounded-2xl border px-4 py-3 text-sm ${
-                  message
-                    .toLowerCase()
-                    .includes("success")
+                  message.toLowerCase().includes("success")
                     ? "border-green-500/20 bg-green-500/10 text-green-600"
                     : "border-red-500/20 bg-red-500/10 text-red-600"
                 }`}
@@ -453,16 +404,8 @@ export default function ReviewUpdatePage({
               disabled={submitting}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting && (
-                <Loader2
-                  size={18}
-                  className="animate-spin"
-                />
-              )}
-
-              {submitting
-                ? "Updating Review..."
-                : "Update Review"}
+              {submitting && <Loader2 size={18} className="animate-spin" />}
+              {submitting ? "Submitting Review..." : "Submit Review"}
             </button>
           </div>
         </form>

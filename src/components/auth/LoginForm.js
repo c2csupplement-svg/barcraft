@@ -171,7 +171,7 @@ export function LoginForm() {
                 autoComplete="email"
                 autoFocus
                 required
-                placeholder="admin@promolecules.com"
+                placeholder="admin@barcraft.com"
                 className="h-12 rounded-xl bg-muted/50 pl-11 pr-4 transition-shadow focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-primary/30"
                 value={form.email}
                 onChange={handleChange}

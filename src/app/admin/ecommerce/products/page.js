@@ -33,7 +33,9 @@ import ProductViewModal from "@/app/components/Product/ProductViewModal";
 const getProductId = (product) => product?._id || product?.id;
 
 const isProductActive = (product) => {
-    return product?.status === "active" || product?.status === true;
+    const status = String(product?.status ?? "").toLowerCase().trim();
+
+    return status === "active" || status === "true" || status === "1";
 };
 
 const formatDate = (date) => {
@@ -238,47 +240,55 @@ export default function ProductPage() {
         notify(message || "Product saved successfully.");
     };
 
-    const handleStatusChange = async (product) => {
-        const id = getProductId(product);
+    
+const handleStatusChange = async (product) => {
+    const id = getProductId(product);
 
-        if (!id) {
-            return notify("Product ID is missing", "error");
+    if (!id) {
+        return notify("Product ID is missing", "error");
+    }
+
+    const currentStatus = String(product?.status)
+        .toLowerCase()
+        .trim();
+
+    const newStatus = currentStatus === "active"
+        ? "inactive"
+        : "active";
+
+    setStatusId(id);
+
+    try {
+        const response = await updateProductStatus(id, newStatus);
+
+        const data = response?.data ?? response;
+
+        if (!data?.success) {
+            throw new Error(
+                data?.message || "Failed to update product status"
+            );
         }
 
-        const currentStatus = isProductActive(product);
-        const newStatus = currentStatus ? "inactive" : "active";
+        await fetchProducts();
 
-        setStatusId(id);
+        notify(
+            newStatus === "active"
+                ? "Product activated successfully."
+                : "Product deactivated successfully."
+        );
 
-        try {
-            const response = await updateProductStatus(id, {
-                status: newStatus
-            });
+    } catch (err) {
+        console.error("Status update error:", err);
 
-            const data = response?.data ?? response;
+        notify(
+            errorMessage(err, "Failed to update product status"),
+            "error"
+        );
+    } finally {
+        setStatusId(null);
+    }
+};
 
-            if (data?.success === false) {
-                throw new Error(
-                    data.message || "Failed to update product status"
-                );
-            }
-
-            await fetchProducts();
-
-            notify(
-                newStatus === "active"
-                    ? "Product activated."
-                    : "Product deactivated."
-            );
-        } catch (err) {
-            notify(
-                errorMessage(err, "Failed to update product status"),
-                "error"
-            );
-        } finally {
-            setStatusId(null);
-        }
-    };
 
     const handleDelete = (product) => {
         const id = getProductId(product);

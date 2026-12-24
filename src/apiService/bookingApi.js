@@ -1,16 +1,28 @@
 import axios from "axios";
 
-const API_URL = process.env.NEXT_PUBLIC_BASE_URL
+const API_URL = process.env.NEXT_PUBLIC_BASE_URL;
+
+function getAuthHeaders() {
+    const token =
+        typeof window !== "undefined"
+            ? sessionStorage.getItem("pm_admin_token")
+            : null;
+
+    return token
+        ? { Authorization: `Bearer ${token}` }
+        : {};
+}
 
 
 export const getBooking = async (page, limit) => {
     try {
         const response = await axios.get(
-            `${API_URL}/api/booking?page=${page}&limit=${limit}`,
+            `${API_URL}/api/bookings?page=${page}&limit=${limit}`,
             {
                 headers: {
-                    "Content-Type": "application/json"
-                }
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 
@@ -37,12 +49,13 @@ export const getBooking = async (page, limit) => {
 export const updateBookingStatus = async (id, status) => {
     try {
         const response = await axios.patch(
-            `${API_URL}/api/booking/${id}`,
+            `${API_URL}/api/bookings/${id}`,
             { status: status },
             {
                 headers: {
-                    "Content-Type": "application/json"
-                }
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 
@@ -69,11 +82,12 @@ export const updateBookingStatus = async (id, status) => {
 export const deleteBookingStatus = async (id) => {
     try{
         const response =  await axios.delete(
-            `${API_URL}/api/booking/${id}`,
-            {
-                headers:{
-                    "Content-Type":"application/type"
-                }
+            `${API_URL}/api/bookings/${id}`,
+           {
+                headers: {
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 
@@ -100,11 +114,12 @@ export const deleteBookingStatus = async (id) => {
 export const searchBooking = async (searchValue, page, limit) => {
     try{
         const response = await axios.get(
-            `${API_URL}/api/booking/search?q=${searchValue}&page=${page}&limit=${limit}`,
-            {
-                headers:{
-                    "Content-Type":"application/json"
-                }
+            `${API_URL}/api/bookings/search?q=${searchValue}&page=${page}&limit=${limit}`,
+           {
+                headers: {
+                    ...getAuthHeaders(),
+                    Accept: "application/json",
+                },
             }
         );
 

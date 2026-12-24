@@ -130,7 +130,6 @@ export const getProduct = async (page = 1, limit = 20) => {
         },
       }
     );
-
     return response.data;
   } catch (error) {
     console.error("Get products failed:", error);
@@ -198,51 +197,57 @@ export const searchProduct = async (product, page=1, limit=20,) => {
 };
 
 export const updateProductStatus = async (productId, status) => {
+    const statusUrl = `${API_URL}/api/products/${productId}/status`;
 
-  try {
-    const response = await axios.patch(
-      `${API_URL}/api/products/${productId}/status`,
-      { status },
-      {
-        headers: {
-          ...getAuthHeaders(),
-          Accept: "application/json",
-        },
-      }
-    );
+    try {
+        const normalizedStatus = String(status).toLowerCase().trim();
 
-    return response.data;
-  } catch (error) {
-    console.error("Update product status failed:", error);
+        if (!["active", "inactive"].includes(normalizedStatus)) {
+            throw new Error("Invalid product status");
+        }
 
-    return getErrorResponse(
-      error,
-      "Failed to update product status"
-    );
-  }
+        const response = await axios.patch(
+            statusUrl,
+            { status: normalizedStatus },
+            {
+                headers: getAuthHeaders(),
+            }
+        );
+
+        return response.data;
+
+    } catch (error) {
+        console.error(
+            "Update product status failed:",
+            error?.response?.data || error
+        );
+
+        throw error;
+    }
 };
 
-export const addReview = async (id, productReview) => {
-  try {
-    const response = await axios.post(
-      // `${API_URL}/api/reviews/${encodeURIComponent(id)}`,
-      `${process.env.NEXT_PUBLIC_API_BASE}/api/reviews/dashboard/add`,
-      productReview,
-      {
-        headers: {
-          ...getAuthHeaders(),
-          Accept: "application/json",
-        },
-      }
-    );
 
-    return response.data;
-  } catch (error) {
-    console.error("Add review failed:", error);
+export const addReview = async (productReview) => {
+    try {
+        const response = await axios.post(
+            `${process.env.NEXT_PUBLIC_API_BASE}/api/reviews/dashboard/add`,
+            productReview,
+            {
+                headers: getAuthHeaders(),
+            }
+        );
 
-    return getErrorResponse(
-      error,
-      "Failed to add review"
-    );
-  }
-};
+        return response.data;
+    }
+    catch (err) {
+        console.error(
+            "Update product status failed:",
+            err
+        );
+
+        return getErrorResponse(
+            err,
+            "Failed to update product status"
+        );
+    }
+}

@@ -1,132 +1,74 @@
+
 import axios from "axios";
+
+const BASE_URL = `${process.env.NEXT_PUBLIC_BASE_URL}/api/banners`;
+
+
+const getHeaders = (isMultipart = false) => ({
+    ...(isMultipart ? {} : { "Content-Type": "application/json" }),
+    Authorization: `Bearer ${sessionStorage.getItem("pm_admin_token")}`,
+});
+
+const handleError = (error, message) => {
+    console.error(message, error.response?.data || error.message);
+
+    return error.response?.data || {
+        success: false,
+        message: error.message || message,
+    };
+};
 
 export const getBanner = async () => {
     try {
         const response = await axios.get(
-            `${process.env.NEXT_PUBLIC_BASE_URL}/api/banner/dashboard/`,
-            {
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${sessionStorage.getItem("pm_admin_token")}`
-                }
-            }
+            `${BASE_URL}/dashboard/all`,
+            { headers: getHeaders() }
         );
 
-        return response.data
+        return response.data;
+    } catch (error) {
+        return handleError(error, "Failed to fetch banners");
     }
-    catch (err) {
-        if (err.response) {
-            if (err.response) {
-                console.error("Server Error:", err.response.status);
-                console.error("Response:", err.response.data);
-            } else if (err.request) {
-                console.error("No response received from server.");
-            } else {
-                console.error("Request error:", err.message);
-            }
+};
 
-            return err.response?.data;
-        }
 
-        return null;
-    }
-}
-
-export const createBanner = async (BannerData) => {
+export const createBanner = async (bannerData) => {
     try {
         const response = await axios.post(
-            `${process.env.NEXT_PUBLIC_BASE_URL}/api/banner`,
-            BannerData,
-            {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                    Authorization: `Bearer ${sessionStorage.getItem("pm_admin_token")}`
-                }
-            }
+            BASE_URL,
+            bannerData,
+            { headers: getHeaders(true) }
         );
 
-        return response.data
+        return response.data;
+    } catch (error) {
+        return handleError(error, "Failed to create banner");
     }
-    catch (err) {
-        if (err.response) {
-            if (err.response) {
-                console.error("Server Error:", err.response.status);
-                console.error("Response:", err.response.data);
-            } else if (err.request) {
-                console.error("No response received from server.");
-            } else {
-                console.error("Request error:", err.message);
-            }
+};
 
-            return err.response?.data;
-        }
-
-        return null;
-    }
-}
-
-export const updateBanner = async (id, BannerData) => {
+export const updateBanner = async (id, bannerData) => {
     try {
-
         const response = await axios.put(
-            `${process.env.NEXT_PUBLIC_BASE_URL}/api/banner/${id}`,
-            BannerData,
-            {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                    Authorization: `Bearer ${sessionStorage.getItem("pm_admin_token")}`
-                }
-            }
+            `${BASE_URL}/dashboard/${id}`,
+            bannerData,
+            { headers: getHeaders(true) }
         );
 
-        return response.data
+        return response.data;
+    } catch (error) {
+        return handleError(error, "Failed to update banner");
     }
-    catch (err) {
-        if (err.response) {
-            if (err.response) {
-                console.error("Server Error:", err.response.status);
-                console.error("Response:", err.response.data);
-            } else if (err.request) {
-                console.error("No response received from server.");
-            } else {
-                console.error("Request error:", err.message);
-            }
-
-            return err.response?.data;
-        }
-
-        return null;
-    }
-}
+};
 
 export const deleteBanner = async (id) => {
     try {
         const response = await axios.delete(
-            `${process.env.NEXT_PUBLIC_BASE_URL}/api/banner/${id}`,
-            {
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${sessionStorage.getItem("pm_admin_token")}`
-                }
-            }
+            `${BASE_URL}/dashboard/${id}`,
+            { headers: getHeaders() }
         );
 
-        return response.data
+        return response.data;
+    } catch (error) {
+        return handleError(error, "Failed to delete banner");
     }
-    catch (err) {
-        if (err.response) {
-            if (err.response) {
-                console.error("Server Error:", err.response.status);
-                console.error("Response:", err.response.data);
-            } else if (err.request) {
-                console.error("No response received from server.");
-            } else {
-                console.error("Request error:", err.message);
-            }
-
-            return err.response?.data;
-        }
-
-        return null;
-    }
-}
+};
