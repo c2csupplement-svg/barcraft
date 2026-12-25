@@ -42,6 +42,7 @@ const STATUS_OPTIONS = [
 const initialForm = {
     name: "",
     slug: "",
+    link: "",
     categoryId: "",
     ingredient: [""],
     makingstep: [""],
@@ -564,55 +565,56 @@ export default function Recipe() {
     };
 
     const openEditModal = (recipe) => {
-    const recipeId = getRecipeId(recipe);
+        const recipeId = getRecipeId(recipe);
 
-    if (!recipeId) {
-        notify("Recipe ID is missing.", "error");
-        return;
-    }
+        if (!recipeId) {
+            notify("Recipe ID is missing.", "error");
+            return;
+        }
 
-    const seo = recipe.seo || {};
+        const seo = recipe.seo || {};
 
-    const selectedCategoryId =
-        typeof recipe.categoryId === "object"
-            ? recipe.categoryId?.id ?? recipe.categoryId?._id ?? ""
-            : recipe.categoryId ?? "";
+        const selectedCategoryId =
+            typeof recipe.categoryId === "object"
+                ? recipe.categoryId?.id ?? recipe.categoryId?._id ?? ""
+                : recipe.categoryId ?? "";
 
-    setEditingRecipe({
-        ...recipe,
-        id: recipeId,
-    });
+        setEditingRecipe({
+            ...recipe,
+            id: recipeId,
+        });
 
-    setForm({
-        name: recipe.name || "",
-        slug: recipe.slug || "",
-        categoryId: String(selectedCategoryId),
-        ingredient: Array.isArray(recipe.ingredient) && recipe.ingredient.length
-            ? [...recipe.ingredient]
-            : [""],
-        makingstep: Array.isArray(recipe.makingstep) && recipe.makingstep.length
-            ? [...recipe.makingstep]
-            : [""],
-        status: recipe.status ?? true,
-        seo: {
-            title: seo.title || "",
-            description: seo.description || "",
-            keywords: Array.isArray(seo.keywords)
-                ? seo.keywords.join(", ")
-                : seo.keywords || "",
-            canonicalUrl: seo.canonicalUrl || "",
-            ogTitle: seo.ogTitle || "",
-            ogDescription: seo.ogDescription || "",
-            ogImage: seo.ogImage || "",
-        },
-    });
+        setForm({
+            name: recipe.name || "",
+            slug: recipe.slug || "",
+            link: recipe.link || "",
+            categoryId: String(selectedCategoryId),
+            ingredient: Array.isArray(recipe.ingredient) && recipe.ingredient.length
+                ? [...recipe.ingredient]
+                : [""],
+            makingstep: Array.isArray(recipe.makingstep) && recipe.makingstep.length
+                ? [...recipe.makingstep]
+                : [""],
+            status: recipe.status ?? true,
+            seo: {
+                title: seo.title || "",
+                description: seo.description || "",
+                keywords: Array.isArray(seo.keywords)
+                    ? seo.keywords.join(", ")
+                    : seo.keywords || "",
+                canonicalUrl: seo.canonicalUrl || "",
+                ogTitle: seo.ogTitle || "",
+                ogDescription: seo.ogDescription || "",
+                ogImage: seo.ogImage || "",
+            },
+        });
 
-    resetImage();
-    setImagePreview(recipe.image || "");
-    setFormTab("basics");
-    setFormError("");
-    setModalOpen(true);
-};
+        resetImage();
+        setImagePreview(recipe.image || "");
+        setFormTab("basics");
+        setFormError("");
+        setModalOpen(true);
+    };
 
     const closeModal = () => {
         setModalOpen(false);
@@ -652,6 +654,7 @@ export default function Recipe() {
 
         formData.append("name", form.name.trim());
         formData.append("slug", form.slug.trim());
+        formData.append("link", form.link.trim());
         formData.append("categoryId", form.categoryId);
         formData.append("ingredient", JSON.stringify(ingredients));
         formData.append("makingstep", JSON.stringify(makingSteps));
@@ -1185,6 +1188,19 @@ export default function Recipe() {
                                             </button>
                                         </p>
                                     )}
+                                </Field>
+
+                                <Field
+                                    label="Recipe Link"
+                                    hint="Enter the external URL or recipe reference link."
+                                >
+                                    <input
+                                        type="url"
+                                        value={form.link}
+                                        onChange={(event) => updateField("link", event.target.value)}
+                                        placeholder="https://example.com/recipe"
+                                        className={inputClass}
+                                    />
                                 </Field>
 
                                 <Field label="Recipe image *">
