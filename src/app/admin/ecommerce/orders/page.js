@@ -105,7 +105,7 @@ export default function OrdersPage() {
 
         setOrders(data.orders || []);
         setTotalPages(data.totalPages || 1);
-        setTotalOrders(data.totalOrders || 0);
+        setTotalOrders(data.total || 0);
 
         if (data.page) setPage(data.page);
       } catch (err) {

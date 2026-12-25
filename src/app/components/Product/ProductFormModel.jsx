@@ -706,24 +706,21 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
         return Object.keys(next).length === 0;
     };
 
-    const handleSubmit = async (e) => {
+        const handleSubmit = async (e) => {
         e.preventDefault();
 
+        if (saving) return; // ignore repeat submits
+        setSubmitError("");
+        if (!validate()) return;
+
+        const numericCategoryId = Number(form.categoryId);
+        if (!Number.isInteger(numericCategoryId) || numericCategoryId <= 0) {
+            setSubmitError("Please select a valid category.");
+            return;
+        }
+
+        setSaving(true);
         try {
-            const numericCategoryId = Number(form.categoryId);
-
-            if (!form.name?.trim()) {
-                return errorMessage("Product name is required.");
-            }
-
-            if (!form.slug?.trim()) {
-                return errorMessage("Product slug is required.");
-            }
-
-            if (!Number.isInteger(numericCategoryId) || numericCategoryId <= 0) {
-                return errorMessage("Please select a valid category.");
-            }
-
             const productId = getProductId(product);
             const isEdit = Boolean(productId);
 
@@ -735,9 +732,7 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
             formData.append("slug", form.slug ?? "");
             formData.append("sku", form.sku ?? "");
             formData.append("description", form.description ?? "");
-            const productStatus = form.status === true ? "active" : "inactive";
-
-            formData.set("status", productStatus);
+            formData.append("status", form.status === true ? "active" : "inactive");
 
             formData.append("weight", String(form.weight ?? ""));
             formData.append("length", String(form.length ?? ""));
@@ -787,21 +782,8 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
             formData.append("nutrition", JSON.stringify(form.nutrition ?? []));
             formData.append("faqs", JSON.stringify(form.faq ?? []));
 
-            formData.append("seo", JSON.stringify({
-                metaTitle: form.seo?.metaTitle ?? "",
-                metaDescription: form.seo?.metaDescription ?? "",
-                keywords: form.seo?.keywords ?? [],
-                canonicalUrl: form.seo?.canonicalUrl ?? "",
-                ogTitle: form.seo?.ogTitle ?? "",
-                ogDescription: form.seo?.ogDescription ?? "",
-                ogImage: form.seo?.ogImage ?? "",
-                twitterTitle: form.seo?.twitterTitle ?? "",
-                twitterDescription: form.seo?.twitterDescription ?? "",
-                twitterImage: form.seo?.twitterImage ?? "",
-                facebookTitle: form.seo?.facebookTitle ?? "",
-                facebookDescription: form.seo?.facebookDescription ?? "",
-                facebookImage: form.seo?.facebookImage ?? ""
-            }));
+            // form.seo already holds exactly the SEO fields
+            formData.append("seo", JSON.stringify(form.seo));
 
             formData.append("variants", JSON.stringify(
                 (form.variants ?? []).map((variant) => ({
@@ -809,33 +791,23 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
                     size: variant.size ?? "",
                     price: Number(variant.price) || 0,
                     discountedPrice:
-                        variant.discountedPrice === "" ||
-                            variant.discountedPrice === null ||
-                            variant.discountedPrice === undefined
+                        variant.discountedPrice === "" || variant.discountedPrice == null
                             ? null
                             : Number(variant.discountedPrice),
                     stockQuantity: Number(variant.stockQuantity) || 0,
-                    image: variant.image instanceof File ? "" : variant.image ?? "",
-                    banners: variant.banners instanceof File ? "" : variant.banners ?? "",
-                    label: variant.label instanceof File ? "" : variant.label ?? ""
+                    image: variant.image ?? "",
+                    banners: variant.banners ?? "",
+                    label: variant.label ?? ""
                 }))
             ));
 
-            if (isEdit) {
-                formData.append("id", String(productId));
-            }
+            if (isEdit) formData.append("id", String(productId));
 
             if (images.featureImage instanceof File) {
                 formData.append("featuredimg", images.featureImage);
             }
 
-            if (Array.isArray(images.images)) {
-                images.images.forEach((file) => {
-                    if (file instanceof File) {
-                        formData.append("images", file);
-                    }
-                });
-            }
+            images.images.forEach((file) => formData.append("images", file));
 
             const response = isEdit
                 ? await updateProduct(productId, formData)
@@ -849,17 +821,12 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
             }
         } catch (error) {
             console.error("Product submit error:", error);
-
-            const message =
-                error?.response?.data?.message ||
-                error?.message ||
-                "Something went wrong.";
-
-            setSubmitError(message);
+            setSubmitError(errorMessage(error, "Something went wrong."));
         } finally {
-            setSaving(false);
+            setSaving(false); // enable the button again
         }
     };
+
     const tabHasError = (id) => id === "basics" && (errors.name || errors.slug || errors.categoryId);
 
     return (
